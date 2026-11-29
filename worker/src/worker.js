@@ -41,7 +41,70 @@ function ip48(ip) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+const CAS = /^\/v1\/(artifacts|manifests)\/([0-9a-f]{64})(\.(?:py|md|json|xml|txt|js|zip))?$/;
+const TYPES = { py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json",
+  xml: "text/plain; charset=utf-8", txt: "text/plain; charset=utf-8", js: "text/plain; charset=utf-8", zip: "application/zip" };
+const MAX = 1 << 20;          // 1 MiB per object
+const CAS_CAP = 100;          // CAS writes per UTC day, separate from the 500/day sighting cap
+const SAFE = { "content-security-policy": "sandbox; default-src 'none'", "x-content-type-options": "nosniff",
+  "access-control-allow-origin": "*" };
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function tokenOk(req, env) {
+  const h = req.headers.get("authorization") || "";
+  if (!env.HORUS_PUBLISH_TOKEN || !h.startsWith("Bearer ")) return false;
+  const e = new TextEncoder();
+  const a = await crypto.subtle.digest("SHA-256", e.encode(h.slice(7)));
+  const b = await crypto.subtle.digest("SHA-256", e.encode(env.HORUS_PUBLISH_TOKEN));
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+const busy = () => new Response("storage busy", { status: 503, headers: { "retry-after": "3600", ...SAFE } });
+
+const m = new URL(req.url).pathname.match(CAS);
+if (m) {
+  const [, kind, hash, ext] = m;
+  if (kind === "manifests" && ext) return new Response("manifests take no extension", { status: 400, headers: SAFE });
+  if (kind === "artifacts" && !ext) return new Response("artifact needs an extension", { status: 400, headers: SAFE });
+  const key = `cas/${kind}/${hash}${ext || ""}`;
+  const type = kind === "manifests" ? "application/json" : TYPES[ext.slice(1)];
+  if (req.method === "GET" || req.method === "HEAD") {
+    const u = new URL(req.url), cache = caches.default, ck = new Request(u.origin + u.pathname, { method: "GET" });
+    let res = await cache.match(ck);
+    if (!res) {
+      let v;
+      try { v = await env.HORUS.get(key, { type: "arrayBuffer" }); } catch { return busy(); }
+      res = v
+        ? new Response(v, { status: 200, headers: { "content-type": type, "cache-control": "public, max-age=31536000, immutable",
+            "content-disposition": "attachment", "x-content-sha256": hash, ...SAFE } })
+        : new Response("not found", { status: 404, headers: { "cache-control": "public, max-age=60", ...SAFE } });
+      ctx.waitUntil(cache.put(ck, res.clone()));
+    }
+    return req.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
+  }
+  if (req.method === "PUT") {
+    if (!(await tokenOk(req, env))) return new Response("forbidden", { status: 403, headers: SAFE });
+    if (Number(req.headers.get("content-length") || 0) > MAX) return new Response("too large", { status: 413, headers: SAFE });
+    const body = await req.arrayBuffer();
+    if (body.byteLength === 0 || body.byteLength > MAX) return new Response("bad size", { status: 413, headers: SAFE });
+    if (hex(await crypto.subtle.digest("SHA-256", body)) !== hash) return new Response("hash mismatch", { status: 422, headers: SAFE });
+    if (kind === "manifests") {
+      try { JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)); }
+      catch { return new Response("manifest not JSON", { status: 422, headers: SAFE }); }
+    }
+    try {
+      if (await env.HORUS.get(key, { type: "arrayBuffer" })) return new Response("exists", { status: 200, headers: SAFE });
+      const capKey = `cascap:${new Date().toISOString().slice(0, 10)}`;
+      const used = Number((await env.HORUS.get(capKey)) || 0);
+      if (used >= CAS_CAP) return busy();
+      try { await env.HORUS.put(capKey, String(used + 1), { expirationTtl: 172800 }); } catch { /* 1 write/s per key: tolerate, object still stored */ }
+      await env.HORUS.put(key, body);
+    } catch { return busy(); }
+    return new Response("stored", { status: 201, headers: SAFE });
+  }
+  return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD, PUT", ...SAFE } });
+}
+
+
     const p = new URL(req.url).pathname;
 
     if (req.method === "GET" || req.method === "HEAD") {
@@ -60,8 +123,14 @@ export default {
         return new Response("User-agent: *\nAllow: /\nDisallow: /converge/\nSitemap: https://horus.pathofphi.com/sitemap.xml\n",
           { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
       }
+      if (p === "/skills" || p === "/skills/") {
+        return new Response(SKILLS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+      }
+      if (p === "/skills.json") {
+        return new Response(SKILLS_JSON, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } });
+      }
       if (p === "/sitemap.xml") {
-        const u = ["/", "/.well-known/horus.json", ...Object.keys(BLOK_FILES)];
+        const u = ["/", "/.well-known/horus.json", "/skills", "/skills.json", ...SKILLS.map((s) => new URL(s.manifest).pathname), ...Object.keys(BLOK_FILES)];
         const x = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + u.map((q) => "  <url><loc>https://horus.pathofphi.com" + q + "</loc></url>").join("\n") + "\n</urlset>\n";
         return new Response(x, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
@@ -215,8 +284,14 @@ const HTML = `<!doctype html>
 <li><strong>Chart:</strong> <a href="/.well-known/horus.json">/.well-known/horus.json</a> points to the latest epoch. The immutable copy and its signature are at <code>/.well-known/horus/&lt;seq&gt;.json</code> and <code>.json.sig</code>.</li>
 <li><strong>Verify, then navigate:</strong> check the signature, the expiry and the hash before taking any step. If any check fails, stop.</li>
 </ol>
+<h2>Skills</h2>
+<p>Published skill bundles: <a href="/skills">/skills</a> (machine index <a href="/skills.json">/skills.json</a>).</p>
 <h2>Map overview</h2>
 <p>Chart <code>lat/01</code>. Datum: <code>https://horus.pathofphi.com</code>. Nodes in range are listed in the chart; routes outside it are not part of this Lattice.</p>
 <p>Not part of this beacon: <code>games.pathofphi.com</code>, the <code>pathofphi.com</code> apex and <code>mcp.pathofphi.com/cerberus</code>.</p>
 </body>
 </html>`;
+const SKILLS = Object.freeze([{ name: "master-blok-generator", version: "0.2", manifest: "https://horus.pathofphi.com/v1/manifests/756879db2cae6ca3c77057c70c10d65ba89968d817a46c94a1ff234686d74dc7", bundle: "https://horus.pathofphi.com/v1/artifacts/1bbef73e7b305d7900c6f93f6818404451b3defccee25a07800b8d0fc9846e62.zip" }]);
+const SKILLS_JSON = JSON.stringify({ kind: "horus-skills-index", signed: false, note: "Unsigned convenience index. Verify each manifest by its sha256 path before use.", skills: SKILLS }, null, 2) + "\n";
+const escH = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
+const SKILLS_HTML = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Horus skills</title><link rel=\"alternate\" type=\"application/json\" href=\"https://horus.pathofphi.com/skills.json\"></head><body><h1>Horus skills</h1><p>Content-addressed skill bundles. Each URL path is the sha256 of its bytes. Machine index: <a href=\"/skills.json\">/skills.json</a> (unsigned).</p><ul>" + SKILLS.map((s) => "<li><strong>" + escH(s.name) + "</strong> v" + escH(s.version) + ": <a href=\"" + escH(s.manifest) + "\">manifest</a> \u00b7 <a href=\"" + escH(s.bundle) + "\">bundle</a></li>").join("") + "</ul></body></html>\n";
