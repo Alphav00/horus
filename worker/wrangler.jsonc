@@ -1,0 +1,13 @@
+{
+  // Worker horus: Horus Lattice Beacon, Layers 2 and 3.
+  "name": "horus",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "horus.pathofphi.com", "custom_domain": true }],
+  "kv_namespaces": [{ "binding": "HORUS", "id": "2e34e280c1a54f7489654a0c608d7ce5" }],
+  "observability": { "enabled": true },
+  "vars": { "ACCESS_TEAM_DOMAIN": "phi-agents.cloudflareaccess.com", "ACCESS_AUD": "004bf5e966bb67df022532af7a6b89da4749358259139ec5525fde6dc160b3d5" }
+  // Secret, set separately and never committed: PREFIX_SALT, CONVERGE_KEY
+}

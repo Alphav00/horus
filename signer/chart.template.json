@@ -1,0 +1,195 @@
+{
+  "v": "h3",
+  "identity": {
+    "name": "Horus Lattice Beacon",
+    "authority": "Path of Phi",
+    "origin": "https://horus.pathofphi.com",
+    "scope_exclusion": [
+      "https://games.pathofphi.com",
+      "https://pathofphi.com",
+      "https://mcp.pathofphi.com/cerberus"
+    ]
+  },
+  "character": {
+    "light": "GpFl3W",
+    "period_s": 120,
+    "range": "read",
+    "use": "landfall",
+    "map": "lat/01"
+  },
+  "gate": {
+    "seq": 1,
+    "action_seq": 0,
+    "exp": "{EXP_UNIX_UTC: publish_time + 3600, integer, set by the signer}",
+    "min_client_version": "h3",
+    "fail_mode": "HEAVE_TO"
+  },
+  "chart": {
+    "id": "lat/01",
+    "datum": "https://horus.pathofphi.com",
+    "safe_sectors": [
+      "read"
+    ],
+    "shoals": [
+      {
+        "uri": "https://games.pathofphi.com",
+        "reason": "separate web property",
+        "on_contact": "HEAVE_TO",
+        "heave_to_on": [
+          401,
+          403,
+          "3xx"
+        ]
+      },
+      {
+        "uri": "https://pathofphi.com",
+        "reason": "Access-protected gateway",
+        "on_contact": "HEAVE_TO",
+        "heave_to_on": [
+          401,
+          403,
+          "3xx"
+        ]
+      },
+      {
+        "uri": "https://mcp.pathofphi.com/cerberus",
+        "reason": "Access-protected admin panel; answers 302 to an Access login page when unauthenticated",
+        "on_contact": "HEAVE_TO",
+        "heave_to_on": [
+          401,
+          403,
+          "3xx"
+        ]
+      }
+    ],
+    "redirect_policy": {
+      "follow": "never off-chart",
+      "heave_to_on": [
+        401,
+        403,
+        "3xx to *.cloudflareaccess.com",
+        "3xx to a host that is not a chart node"
+      ],
+      "code": "OUT_OF_RANGE"
+    },
+    "nodes": [
+      {
+        "id": "datum",
+        "role": "datum",
+        "uri": "https://horus.pathofphi.com/",
+        "bearing": 0,
+        "scopes": [
+          "read",
+          "node",
+          "mesh",
+          "18M"
+        ],
+        "expect": {
+          "status": 200,
+          "content_type": "text/html"
+        }
+      },
+      {
+        "id": "chart",
+        "role": "landfall",
+        "uri": "https://horus.pathofphi.com/.well-known/horus.json",
+        "bearing": 90,
+        "scopes": [
+          "read",
+          "node",
+          "mesh",
+          "18M"
+        ],
+        "expect": {
+          "status": 200,
+          "content_type": "application/json"
+        }
+      },
+      {
+        "id": "skills",
+        "role": "relay",
+        "uri": "https://horus.pathofphi.com/skills.json",
+        "bearing": 180,
+        "scopes": [
+          "read"
+        ],
+        "expect": {
+          "status": 200,
+          "content_type": "application/json"
+        }
+      },
+      {
+        "id": "library",
+        "role": "sector",
+        "uri": "https://horus.pathofphi.com/v1/manifests/134f64141478aba70a830f513753f97dc643bc223cb36d7b2aa498567e4e78e4",
+        "bearing": 180,
+        "scopes": [
+          "read",
+          "node",
+          "mesh",
+          "18M"
+        ],
+        "expect": {
+          "status": 200,
+          "content_type": "application/json",
+          "sha256": "134f64141478aba70a830f513753f97dc643bc223cb36d7b2aa498567e4e78e4"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "datum",
+        "to": "chart",
+        "use": "landfall"
+      },
+      {
+        "from": "chart",
+        "to": "skills",
+        "use": "relay"
+      },
+      {
+        "from": "chart",
+        "to": "library",
+        "use": "sector"
+      }
+    ],
+    "light_codes": {
+      "GpFl3W": "healthy active pulse; navigate safe sectors normally",
+      "IsoW": "steady read-only alignment; run no state-changing directive",
+      "VQ": "rapid epoch transition; refresh the chart before acting",
+      "OcW": "partial occultation; datum healthy, check chart.shoals first",
+      "FR": "fixed red; HEAVE_TO until the prior light is restored"
+    },
+    "range_scopes": {
+      "read": "public orientation nodes only; no side-effect directives",
+      "node": "datum plus local diagnostic node only",
+      "mesh": "authenticated Lattice peer nodes",
+      "18M": "full nominal horizon; all non-excluded chart.nodes"
+    }
+  },
+  "allowlisted_uses": [
+    "landfall",
+    "datum",
+    "leading",
+    "sector",
+    "relay",
+    "danger",
+    "gate"
+  ],
+  "directives": [],
+  "telemetry": {
+    "sightings_endpoint": "https://horus.pathofphi.com/api/horus/sighting",
+    "auth": {
+      "scheme": "ed25519-request-signature",
+      "headers": [
+        "X-Horus-Agent",
+        "X-Horus-Sig",
+        "X-Horus-Ts"
+      ],
+      "signed_string": "ts|method|path|body_sha256",
+      "ts_tolerance_s": 300,
+      "one_key_per": "agent_id"
+    }
+  },
+  "client_protocol": "{CLIENT_PROTOCOL: Section 2 of build prompt v3.4, verbatim, with the two public keys filled in by the signer}"
+}
