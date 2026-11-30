@@ -13,6 +13,8 @@ Strict by design:
 - `selected_choice`: 1 to 256 characters, no leading or trailing whitespace;
 - `rationale`: 1 to 4000 characters with visible text;
 - each citation: a URL or a Biblios/Lattice path, 1 to 2048 characters, no whitespace.
+  Write a space inside a path as `%20` (for example `Biblios/Lattice/My%20Note.md`), so every
+  citation stays one machine-checkable token.
 
 Two rules JSON Schema cannot carry are enforced by `check.py`:
 
