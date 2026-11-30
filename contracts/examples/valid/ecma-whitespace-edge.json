@@ -1,0 +1,12 @@
+{
+  "answers": [
+    {
+      "question_id": "q1",
+      "selected_choice": "B\u001f",
+      "rationale": "U+001F is not whitespace in ECMA-262, so this choice is trimmed.",
+      "citations": [
+        "a\u0085b"
+      ]
+    }
+  ]
+}

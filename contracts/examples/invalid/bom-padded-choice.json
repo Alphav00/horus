@@ -1,0 +1,12 @@
+{
+  "answers": [
+    {
+      "question_id": "q1",
+      "selected_choice": "\ufeffB",
+      "rationale": "A byte-order mark is whitespace in ECMA-262, so this choice has leading whitespace.",
+      "citations": [
+        "10-lattice/decisions/decision-ledger.md"
+      ]
+    }
+  ]
+}

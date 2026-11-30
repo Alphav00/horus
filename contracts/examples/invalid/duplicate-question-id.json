@@ -1,0 +1,21 @@
+{
+  "answers": [
+    {
+      "question_id": "q-001",
+      "selected_choice": "B",
+      "rationale": "The chart says the light is steady, so B holds.",
+      "citations": [
+        "https://horus.pathofphi.com/skills"
+      ]
+    },
+    {
+      "question_id": "q-001",
+      "selected_choice": "Hold position",
+      "rationale": "Signed sightings are telemetry only.",
+      "citations": [
+        "10-lattice/decisions/decision-ledger.md",
+        "https://horus.pathofphi.com/skills"
+      ]
+    }
+  ]
+}
