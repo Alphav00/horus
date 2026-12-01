@@ -54,8 +54,8 @@ T=$(printf '%s\n' "$E" | grep -E "^$SLOT=" | head -1 | cut -d= -f2-) || true; un
 printf 'Authorization: Bearer %s\n' "$T" > "$W/auth"; unset T
 echo "token slot: $SLOT (passed via header file)"
 
-fetch_live() { curl -sf -D "$W/hdr" -H @"$W/auth" "$B/horus/content/v2" > "$W/bin" || die "read live script content" 3
-python3 - "$W/hdr" "$W/bin" "$1" <<'PY'
+fetch_live() { curl -sf -D "$W/hdr" -H @"$W/auth" "$B/horus/content/v2" > "$W/bin" || die "read live script content" 3; parse_live "$1"; }
+parse_live() { python3 - "$W/hdr" "$W/bin" "$1" <<'PY'
 import sys,email,email.policy
 h=open(sys.argv[1],encoding='latin-1').read(); ct=[l.split(':',1)[1].strip() for l in h.splitlines() if l.lower().startswith('content-type:')][-1]
 m=email.message_from_bytes(b'Content-Type: '+ct.encode()+b'\r\n\r\n'+open(sys.argv[2],'rb').read(),policy=email.policy.default)
@@ -93,14 +93,20 @@ PUT_DONE=1
 curl -s -X PUT -H @"$W/auth" -F "metadata=@$META;type=application/json" \
   -F "worker.js=@$W/worker.js;type=application/javascript+module;filename=worker.js" "$B/horus" > "$W/put.json" || true
 python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print("deploy success=",d.get("success"),[e.get("message") for e in d.get("errors",[])]);sys.exit(0 if d.get("success") is True else 1)' "$W/put.json" || die "PUT not successful" 10
-sleep 8
-$CF snapshot "$W/auth" "$W/s1.json" || die "post-deploy snapshot" 11
-NOW=$(single "$W/s1.json" horus_active) || die "horus split deployment after PUT" 11
-[ "$NOW" != "$PREV" ] || die "horus version did not change" 11
+# Wait for the new version to be active and served: retry every 5 s for up to 60 s.
+NOW=""; LIVE_OK=0
+for i in $(seq 1 12); do
+  sleep 5
+  if $CF snapshot "$W/auth" "$W/s1.json" >/dev/null 2>&1 && NOW=$(single "$W/s1.json" horus_active 2>/dev/null) \
+     && [ "$NOW" != "$PREV" ] \
+     && curl -sf -D "$W/hdr" -H @"$W/auth" "$B/horus/content/v2" > "$W/bin" 2>/dev/null && parse_live "$W/now.js" 2>/dev/null \
+     && [ "$(h "$W/now.js")" = "$WANT_NEW" ]; then LIVE_OK=1; break; fi
+  echo "post-deploy check $i/12: not yet"
+done
+[ "$LIVE_OK" = 1 ] || die "after 60 s: horus not on a single new version serving the candidate (last read: '${NOW:-none}')" 11
 echo "horus active version after: $NOW"
-$CF compare "$W/s0.json" "$W/s1.json" || die "isolation: games-hub, settings, domains, workers.dev or routes CHANGED" 11
-fetch_live "$W/now.js"; [ "$(h "$W/now.js")" = "$WANT_NEW" ] || die "LIVE != candidate" 11
 echo "live horus == candidate"
+$CF compare "$W/s0.json" "$W/s1.json" || die "isolation: games-hub, settings, domains, workers.dev or routes CHANGED" 11
 snap > "$W/af"
 python3 - "$W/b1" "$W/b2" "$W/af" <<'PY' || die "other routes CHANGED" 11
 import sys

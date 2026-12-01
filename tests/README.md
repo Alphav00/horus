@@ -24,3 +24,5 @@ Expected: `ok` twice, then `other routes 60 diffs 0` and `checks 37 pass 37 fail
 `deploy/cfstate.py` does every Cloudflare read for `deploy/deploy-contracts.sh` (GET only). Its
 settings check compares `deploy/meta.json` (what the PUT sends) with the live `horus` settings and
 prints a redacted diff (names and types for bindings, never values).
+
+Offline tests (faked API, no token): `python3 -m unittest -v deploy/test_cfstate.py` from the repo root. Expected: `Ran 7 tests` / `OK`.

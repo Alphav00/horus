@@ -64,7 +64,8 @@ def snapshot(authfile, outfile):
         "horus_active": active(auth, "horus"),
         "games_hub_active": active(auth, "games-hub"),
         "horus_settings": norm_settings(s),
-        "horus_settings_other_keys": sorted(k for k in s if k not in FIELDS),
+        # Every live settings key meta.json does not send, with its full value (settings carry no secret values).
+        "horus_settings_other": {k: s[k] for k in sorted(s) if k not in FIELDS},
         "horus_workers_dev": get(auth, f"/accounts/{ACCOUNT}/workers/scripts/horus/subdomain", "horus workers.dev"),
         "horus_custom_domains": sorted(
             ({k: d.get(k) for k in ("hostname", "service", "environment", "zone_name")}
@@ -115,6 +116,10 @@ def settings_check(metafile, snapfile):
     if meta.get("keep_bindings") != ["secret_text"] or meta.get("main_module") != "worker.js":
         sys.exit("SETTINGS_ABORT: meta.json keep_bindings/main_module changed")
     lines = [l for f in FIELDS for l in redacted_diff(send[f], live[f], f)]
+    other = json.load(open(snapfile))["horus_settings_other"]
+    # A key the PUT does not send could be reset by it: it must be absent (or empty/null) live.
+    lines += [f"{k}: set live but not sent by deploy/meta.json (value not shown)"
+              for k, v in sorted(other.items()) if v not in (None, [], {}, "")]
     if lines:
         print("SETTINGS DIFF (deploy/meta.json vs live horus):")
         for l in lines:
@@ -131,6 +136,9 @@ def compare(before, after):
         if k == "horus_settings":
             for l in [l for f in sorted(set(b[k]) | set(a[k])) for l in redacted_diff(b[k].get(f), a[k].get(f), f)]:
                 print("CHANGED", l)
+        elif k == "horus_settings_other":
+            print("CHANGED settings keys (values not shown):",
+                  sorted(x for x in set(b[k]) | set(a[k]) if b[k].get(x) != a[k].get(x)))
         else:
             print("CHANGED", k, json.dumps(b.get(k)), "->", json.dumps(a.get(k)))
     if bad:
