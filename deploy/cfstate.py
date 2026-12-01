@@ -19,6 +19,12 @@ API = "https://api.cloudflare.com/client/v4"
 FIELDS = ["bindings", "compatibility_date", "compatibility_flags", "logpush", "observability",
           "placement", "tail_consumers", "usage_model"]
 EMPTY = {"compatibility_flags": [], "placement": {}, "tail_consumers": [], "logpush": False}
+# Per-version metadata, not configuration: excluded from the settings-equality check and from compare.
+# https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/script_and_version_settings/methods/get/
+# "Annotations for the Worker version. Annotations are not inherited across settings updates; omitting this
+# field means the new version will have no annotations." workers/triggered_by "is read-only and set by the server".
+PER_VERSION = ["annotations"]
+SENDABLE_ANNOTATIONS = {"workers/message", "workers/tag"}
 
 
 def get(auth, path, what):
@@ -65,7 +71,9 @@ def snapshot(authfile, outfile):
         "games_hub_active": active(auth, "games-hub"),
         "horus_settings": norm_settings(s),
         # Every live settings key meta.json does not send, with its full value (settings carry no secret values).
-        "horus_settings_other": {k: s[k] for k in sorted(s) if k not in FIELDS},
+        "horus_settings_other": {k: s[k] for k in sorted(s) if k not in FIELDS + PER_VERSION},
+        # Recorded for the log only; changes with every upload, so compare() ignores it.
+        "horus_version_meta": {k: s.get(k) for k in PER_VERSION},
         "horus_workers_dev": get(auth, f"/accounts/{ACCOUNT}/workers/scripts/horus/subdomain", "horus workers.dev"),
         "horus_custom_domains": sorted(
             ({k: d.get(k) for k in ("hostname", "service", "environment", "zone_name")}
@@ -115,6 +123,10 @@ def settings_check(metafile, snapfile):
         sys.exit("SETTINGS_ABORT: meta.json must not carry secret_text bindings")
     if meta.get("keep_bindings") != ["secret_text"] or meta.get("main_module") != "worker.js":
         sys.exit("SETTINGS_ABORT: meta.json keep_bindings/main_module changed")
+    ann = meta.get("annotations")
+    if not (isinstance(ann, dict) and ann and set(ann) <= SENDABLE_ANNOTATIONS
+            and all(isinstance(v, str) for v in ann.values())):
+        sys.exit("SETTINGS_ABORT: meta.json annotations must be strings under %s only" % sorted(SENDABLE_ANNOTATIONS))
     lines = [l for f in FIELDS for l in redacted_diff(send[f], live[f], f)]
     other = json.load(open(snapfile))["horus_settings_other"]
     # A key the PUT does not send could be reset by it: it must be absent (or empty/null) live.
@@ -125,13 +137,14 @@ def settings_check(metafile, snapfile):
         for l in lines:
             print("  " + l)
         sys.exit(6)
+    print("new version annotations (per-version, not compared):", json.dumps(ann, sort_keys=True))
     print("settings match live:", ", ".join(FIELDS), "| bindings", [(b["name"], b["type"]) for b in live["bindings"]],
           "| secrets kept by keep_bindings", live["secret_names"])
 
 
 def compare(before, after):
     b, a = json.load(open(before)), json.load(open(after))
-    bad = [k for k in sorted(set(b) | set(a)) if k != "horus_active" and b.get(k) != a.get(k)]
+    bad = [k for k in sorted(set(b) | set(a)) if k not in ("horus_active", "horus_version_meta") and b.get(k) != a.get(k)]
     for k in bad:
         if k == "horus_settings":
             for l in [l for f in sorted(set(b[k]) | set(a[k])) for l in redacted_diff(b[k].get(f), a[k].get(f), f)]:

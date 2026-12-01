@@ -108,6 +108,43 @@ class CfStateTest(unittest.TestCase):
                             self.snap("s.json", settings=live_settings(limits={}, tags=[], migration_tag=None)))
         self.assertEqual(rc, 0)
 
+    def test_annotations_only_difference_passes(self):
+        # Live annotations are per-version metadata (docs: not inherited); they must not block the deploy.
+        s = live_settings(annotations={"workers/triggered_by": "upload", "workers/message": SECRET_LOOKING})
+        rc, out = self.run_rc(cf.settings_check, META_PATH, self.snap("s.json", settings=s))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("serve /contracts/silas-vance-answers.schema.json", out)
+        self.assertNotIn(SECRET_LOOKING, out)
+
+    def test_annotations_with_other_unknown_key_still_fails(self):
+        s = live_settings(annotations={"workers/triggered_by": "upload"}, logpush_extra={"x": SECRET_LOOKING})
+        rc, out = self.run_rc(cf.settings_check, META_PATH, self.snap("s.json", settings=s))
+        self.assertEqual(rc, 6)
+        self.assertIn("logpush_extra: set live but not sent", out)
+        self.assertNotIn("annotations:", out)
+        self.assertNotIn(SECRET_LOOKING, out)
+
+    def test_meta_annotations_validated(self):
+        snap = self.snap("s.json", settings=live_settings())
+        for bad in ({}, {"workers/triggered_by": "upload"}, {"workers/message": 1}, None):
+            m = copy.deepcopy(META)
+            if bad is None:
+                m.pop("annotations")
+            else:
+                m["annotations"] = bad
+            p = os.path.join(self.dir.name, "meta.json")
+            json.dump(m, open(p, "w"))
+            with self.assertRaises(SystemExit) as e:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    cf.settings_check(p, snap)
+            self.assertIn("annotations", str(e.exception.code), bad)
+
+    def test_compare_ignores_annotation_change(self):
+        a = self.snap("a.json", settings=live_settings(annotations={"workers/triggered_by": "upload"}))
+        b = self.snap("b.json", horus_version="v2", settings=live_settings(
+            annotations={"workers/triggered_by": "upload", "workers/message": META["annotations"]["workers/message"]}))
+        self.assertEqual(self.run_rc(cf.compare, a, b)[0], 0)
+
     def test_compare_only_horus_version_changed(self):
         a = self.snap("a.json", settings=live_settings())
         b = self.snap("b.json", settings=live_settings(), horus_version="v2")

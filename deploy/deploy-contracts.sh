@@ -16,7 +16,7 @@ R=$(cd "$(dirname "$0")/.." && pwd)
 NEW=$R/deploy/worker.candidate.js; LIVE=$R/live/worker.bundle.js; META=$R/deploy/meta.json; CF="python3 $R/deploy/cfstate.py"
 WANT_NEW=31b360dfcf472fd5bf5843eeed24f4e35dac97a0d444ed1c7916c2b73e280b2f
 WANT_LIVE=123198d951627da87f00888fa526459a46d4d4521319b5c49b8696189bcf7a4b
-WANT_META=8f8ae78c285a29b0557b277c31cfe5d98c67fde630edc119a5cda8f809e770eb
+WANT_META=68ea3e357ed629cd883b1b5cbe0f9785a6b38575a305668ebd0bd5062a96fca3
 WANT_BODY=2be0dbc2faf01502c5368b7765dd39c56b7bd0e9a5d782156f04a368d93ed3b7
 A=6434b48ad9cb48899c80a75c8804bade; B=https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts
 U=https://horus.pathofphi.com; C=/contracts/silas-vance-answers.schema.json
@@ -75,9 +75,9 @@ PY
 
 $CF snapshot "$W/auth" "$W/s0.json" || die "read-only state snapshot" 3
 PREV=$(single "$W/s0.json" horus_active) || die "horus has a split deployment; resolve it first" 9
-single "$W/s0.json" games_hub_active >/dev/null || die "games-hub has a split deployment" 9
+GH=$(single "$W/s0.json" games_hub_active) || die "games-hub has a split deployment" 9
 echo "horus active version (rollback target): $PREV"
-echo "games-hub (2026-11-13 baseline was 41063c79-6e61-4112-b8bb-15979ae84dc6; compared below against the version read now)"
+echo "games-hub active version before deploy: $GH (compare after the PUT requires it unchanged)"
 $CF settings-check "$META" "$W/s0.json" || die "deploy/meta.json does not match live horus settings" 6
 fetch_live "$W/now.js"
 [ "$(h "$W/now.js")" = "$WANT_LIVE" ] || die "DRIFT_ABORT: live horus script differs from live/worker.bundle.js" 3
