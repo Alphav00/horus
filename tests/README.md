@@ -18,3 +18,9 @@ cd tests && node contracts.mjs
 ```
 
 Expected: `ok` twice, then `other routes 60 diffs 0` and `checks 37 pass 37 fail 0`.
+
+## Deploy script helpers
+
+`deploy/cfstate.py` does every Cloudflare read for `deploy/deploy-contracts.sh` (GET only). Its
+settings check compares `deploy/meta.json` (what the PUT sends) with the live `horus` settings and
+prints a redacted diff (names and types for bindings, never values).
