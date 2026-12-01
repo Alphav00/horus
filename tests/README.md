@@ -7,3 +7,14 @@ cd worker && npx esbuild@0.25 src/worker.js --bundle --format=esm --keep-names -
 ```
 
 Expected output: `requests 23 diffs 0` and `sitemap paths 30 diffs 0`. Any non-zero diff count means the source and the live bundle disagree.
+
+## Contract route
+
+After the esbuild step above:
+
+```sh
+node tools/gen-contract.mjs --check   # from the repo root
+cd tests && node contracts.mjs
+```
+
+Expected: `ok` twice, then `other routes 60 diffs 0` and `checks 37 pass 37 fail 0`.
