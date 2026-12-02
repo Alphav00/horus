@@ -1,4 +1,20 @@
 import { handleConverge } from "./converge.js";
+import {
+  APPROVAL_TTL_S,
+  checkDedup,
+  checkPreapproved,
+  checkSessionGrant,
+  findPlaceholder,
+  getRetryKey,
+  getSessionId,
+  handleApprovals,
+  kvPutSafe,
+  recordAuditReceipt,
+  sha256_12,
+  storeDedup,
+  storeSessionGrant,
+  wantsAsync,
+} from "./gates.js";
 import { handleBlok, BLOK_FILES } from "./blok.js";
 import { STUDIO_HTML } from "./studio.js";
 // Worker `horus`: Layers 2 and 3 of the Horus Lattice Beacon.
@@ -60,7 +76,11 @@ async function tokenOk(req, env) {
 }
 const busy = () => new Response("storage busy", { status: 503, headers: { "retry-after": "3600", ...SAFE } });
 
-const m = new URL(req.url).pathname.match(CAS);
+const reqPath = new URL(req.url).pathname;
+if (reqPath === "/v1/approvals" || reqPath.startsWith("/v1/approvals/")) {
+  return handleApprovals(req, env, Math.floor(Date.now() / 1000), tokenOk);
+}
+const m = reqPath.match(CAS);
 if (m) {
   const [, kind, hash, ext] = m;
   if (kind === "manifests" && ext) return new Response("manifests take no extension", { status: 400, headers: SAFE });
@@ -83,23 +103,89 @@ if (m) {
   }
   if (req.method === "PUT") {
     if (!(await tokenOk(req, env))) return new Response("forbidden", { status: 403, headers: SAFE });
+    const now = Math.floor(Date.now() / 1000);
+    const retryKey = getRetryKey(req);
+    const dedup = await checkDedup(env, "cas:" + key, retryKey);
+    if (dedup) {
+      return new Response(typeof dedup.body === "string" ? dedup.body : JSON.stringify(dedup.body), {
+        status: dedup.status,
+        headers: {
+          ...SAFE,
+          "x-horus-deduplicated": "true",
+          ...(dedup.receipt_id ? { "x-horus-audit-receipt": dedup.receipt_id } : {}),
+        },
+      });
+    }
     if (Number(req.headers.get("content-length") || 0) > MAX) return new Response("too large", { status: 413, headers: SAFE });
     const body = await req.arrayBuffer();
     if (body.byteLength === 0 || body.byteLength > MAX) return new Response("bad size", { status: 413, headers: SAFE });
     if (hex(await crypto.subtle.digest("SHA-256", body)) !== hash) return new Response("hash mismatch", { status: 422, headers: SAFE });
-    if (kind === "manifests") {
-      try { JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)); }
-      catch { return new Response("manifest not JSON", { status: 422, headers: SAFE }); }
+    const isText = kind === "manifests" || (ext && ext !== ".zip");
+    let decoded = "";
+    if (isText) {
+      try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(body); }
+      catch { return new Response("invalid utf-8", { status: 422, headers: SAFE }); }
+      if (kind === "manifests") {
+        try { JSON.parse(decoded); }
+        catch { return new Response("manifest not JSON", { status: 422, headers: SAFE }); }
+      }
+      const ph = findPlaceholder(decoded);
+      if (!ph.ok) {
+        return json(JSON.stringify({ error: "placeholder_detected", gate: ph.gate, match: ph.match }), 422, SAFE);
+      }
+    }
+    const flags = checkPreapproved(req);
+    const sessionId = getSessionId(req);
+    const grant = await checkSessionGrant(env, sessionId, "cas:put", now);
+    if (wantsAsync(req) && !flags.preapproved && !grant) {
+      const approvalId = "apr_" + await sha256_12("cas:put|" + key + "|" + (sessionId || "") + "|" + now);
+      await kvPutSafe(env, "approval:" + approvalId, {
+        schema_version: 1,
+        approval_id: approvalId,
+        status: "pending",
+        queue_state: "queued",
+        action: "cas:put",
+        target: key,
+        session_id: sessionId,
+        non_interactive: flags.nonInteractive,
+        created_at: now,
+        expires_at: now + APPROVAL_TTL_S,
+        updated_at: now,
+      }, APPROVAL_TTL_S);
+      const qBody = { status: "pending", queue_state: "queued", approval_id: approvalId, poll_url: "/v1/approvals/" + approvalId, retry_after_s: 5 };
+      await storeDedup(env, "cas:" + key, retryKey, 202, qBody, null, now);
+      return json(JSON.stringify(qBody), 202, { ...SAFE, "retry-after": "5", ...NO_STORE });
+    }
+    let receiptId = null;
+    const extraHeaders = {};
+    if (flags.preapproved || grant) {
+      const receipt = await recordAuditReceipt(env, {
+        action: "cas:put",
+        target: key,
+        actor: grant ? "session_grant" : "preapproved_bypass",
+        preapproved: flags.preapproved,
+        nonInteractive: flags.nonInteractive,
+        sessionId,
+        now,
+      });
+      receiptId = receipt.receipt_id;
+      extraHeaders["x-horus-audit-receipt"] = receiptId;
+      if (grant) extraHeaders["x-horus-grant-cache"] = "hit";
+      if (sessionId && !grant) await storeSessionGrant(env, sessionId, "cas:put", receiptId, now);
     }
     try {
-      if (await env.HORUS.get(key, { type: "arrayBuffer" })) return new Response("exists", { status: 200, headers: SAFE });
-      const capKey = `cascap:${new Date().toISOString().slice(0, 10)}`;
+      if (await env.HORUS.get(key, { type: "arrayBuffer" })) {
+        await storeDedup(env, "cas:" + key, retryKey, 200, "exists", receiptId, now);
+        return new Response("exists", { status: 200, headers: { ...SAFE, ...extraHeaders } });
+      }
+      const capKey = "cascap:" + new Date().toISOString().slice(0, 10);
       const used = Number((await env.HORUS.get(capKey)) || 0);
       if (used >= CAS_CAP) return busy();
       try { await env.HORUS.put(capKey, String(used + 1), { expirationTtl: 172800 }); } catch { /* 1 write/s per key: tolerate, object still stored */ }
       await env.HORUS.put(key, body);
     } catch { return busy(); }
-    return new Response("stored", { status: 201, headers: SAFE });
+    await storeDedup(env, "cas:" + key, retryKey, 201, "stored", receiptId, now);
+    return new Response("stored", { status: 201, headers: { ...SAFE, ...extraHeaders } });
   }
   return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD, PUT", ...SAFE } });
 }

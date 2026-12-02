@@ -51,14 +51,14 @@ VERIFY_WAIT_S = 10
 MAX_SIGHTING_KEYS = 200
 
 FIELD = re.compile(r"^[A-Za-z0-9_/-]+$")
-PLACEHOLDER = re.compile(rb"\{[A-Z][A-Z_]*[:}]")
+PLACEHOLDER = re.compile(rb"\{[A-Z][A-Z0-9_]*[:}]|<(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9_-]*>|\[(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9 _-]*\]|\b(?:TBD|FIXME|PLACEHOLDER_TOKEN)\b")
 
 NEW_STATE = {
     "seq": 0, "action_seq": 0, "exp": 0, "h": "",
     "light": "GpFl3W", "prior_light": "GpFl3W",
     "period_s": 120, "range": "read", "use": "landfall", "map": "lat/01",
     "last_write": 0, "last_publish": 0, "last_probe": 0, "last_scan": 0,
-    "fail_streak": 0, "ok_streak": 0,
+    "fail_streak": 0, "ok_streak": 0, "pending_verify_seq": None,
 }
 
 
@@ -158,10 +158,10 @@ def verify_txt(txt, pubkeys):
 
 class Controller:
     def __init__(self, api, http, sign, pubkeys, template, client_protocol,
-                 clock=time.time, sleep=time.sleep):
+                 clock=time.time, sleep=time.sleep, defer_verify=False):
         self.api, self.http, self.sign, self.pubkeys = api, http, sign, pubkeys
         self.template, self.client_protocol = template, client_protocol
-        self.clock, self.sleep = clock, sleep
+        self.clock, self.sleep, self.defer_verify = clock, sleep, defer_verify
 
     # ---- one tick -------------------------------------------------------
     def tick(self, st):
@@ -234,18 +234,20 @@ class Controller:
         seq = new["seq"]
         self.api.kv_put(f"epoch:{seq}:json", raw, ttl=EPOCH_TTL_S)
         self.api.kv_put(f"epoch:{seq}:sig", chart_sig.encode("ascii"), ttl=EPOCH_TTL_S)
+        pending_verify = False
         if verify:
-            self.verify_external(seq, raw, chart_sig)
+            pending_verify = not self.verify_external(seq, raw, chart_sig)
         self.api.txt_upsert(TXT_NAME, txt, new["period_s"])
         self.api.kv_put("alias", raw)
 
-        new.update(h=h, last_write=now, last_publish=now, fail_streak=0, ok_streak=0)
+        new.update(h=h, last_write=now, last_publish=now, fail_streak=0, ok_streak=0, pending_verify_seq=seq if pending_verify else None)
         log(f"published seq={seq} light={light} reason={reason} txt_bytes={len(txt)}")
         return new
 
     def verify_external(self, seq, raw, chart_sig):
         last = "no attempt"
-        for attempt in range(VERIFY_TRIES):
+        tries = 1 if self.defer_verify else VERIFY_TRIES
+        for attempt in range(tries):
             if attempt:
                 self.sleep(VERIFY_WAIT_S)
             try:
@@ -264,7 +266,10 @@ class Controller:
             if not verify_any(self.pubkeys, b64u_decode(sig_text), body):
                 last = "served signature does not verify"
                 continue
-            return
+            return True
+        if self.defer_verify:
+            log(f"PENDING_VERIFY seq={seq} reason={last}")
+            return False
         raise PublishError(f"external check failed for seq {seq}: {last}; TXT not written")
 
 
@@ -364,11 +369,27 @@ def load_pubkeys():
     return keys
 
 
+def write_audit_receipt(state_path, receipt):
+    raw = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    receipt = dict(receipt, sha256_12=hashlib.sha256(raw).hexdigest()[:12])
+    audit_path = os.path.join(os.path.dirname(os.path.abspath(state_path)), "audit_receipts.jsonl")
+    with open(audit_path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(receipt, separators=(",", ":")) + "\n")
+    log(f"AUDIT_RECEIPT sha256_12={receipt['sha256_12']} action={receipt.get('action')}")
+    return receipt
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="write nothing to Cloudflare or to the state file")
+    ap.add_argument("--preapproved", action="store_true", help="explicit pre-approved non-interactive gate bypass with audit receipt")
+    ap.add_argument("--non-interactive", action="store_true", help="fail closed unless --preapproved is explicitly provided")
+    ap.add_argument("--async-verify", action="store_true", help="decouple external verify from blocking sleep loops")
     ap.add_argument("--state", default=f"{BASE}/state/state.json")
     args = ap.parse_args()
+    if args.non_interactive and not args.preapproved and not args.dry_run:
+        log("NON_INTERACTIVE_REQUIRES_PREAPPROVAL: pass --preapproved to authorize")
+        return 3
 
     os.makedirs(os.path.dirname(args.state), exist_ok=True)
     lock = open(f"{args.state}.lock", "w")
@@ -398,7 +419,7 @@ def main():
         state = dict(NEW_STATE)
 
     api = DryRunAPI() if args.dry_run else CloudflareAPI(secrets["CF_HORUS_TOKEN"])
-    ctl = Controller(api, Http(), private_key.sign, load_pubkeys(), template, client_protocol)
+    ctl = Controller(api, Http(), private_key.sign, load_pubkeys(), template, client_protocol, defer_verify=args.async_verify)
     try:
         if args.dry_run and state["seq"] == 0:
             ctl.publish(state, state["light"], "dry run", verify=False)
@@ -415,6 +436,15 @@ def main():
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(new_state, fh, indent=1)
         os.replace(tmp, args.state)
+        if args.preapproved:
+            write_audit_receipt(args.state, {
+                "schema_version": 1,
+                "action": "signer:tick",
+                "seq": new_state.get("seq"),
+                "preapproved": True,
+                "non_interactive": bool(args.non_interactive),
+                "ts": int(time.time()),
+            })
     return 0
 
 
