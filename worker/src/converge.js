@@ -1,3 +1,14 @@
+import {
+  checkDedup,
+  checkPreapproved,
+  checkSessionGrant,
+  getRetryKey,
+  getSessionId,
+  recordAuditReceipt,
+  storeDedup,
+  storeSessionGrant,
+  wantsAsync,
+} from "./gates.js";
 // Horus Layer 4 — /converge (120 s server-gated convergence lock). DRAFT, not deployed.
 // Wire-in (src/worker.js fetch, before the 404):
 //   if (p === "/converge" || p === "/converge/mint") return handleConverge(req, env);
@@ -119,9 +130,51 @@ export async function handleConverge(req, env, now = Math.floor(Date.now() / 100
       if (!env.CONVERGE_KEY) return J({ error: "misconfigured" }, 503);
       const g = u.searchParams.get("g") || "";
       if (!/^[a-z0-9_-]{1,32}$/.test(g)) return J({ error: "bad_guest" }, 400);
+      const retryKey = getRetryKey(req);
+      const dedup = await checkDedup(env, "converge:" + g, retryKey);
+      if (dedup) {
+        return new Response(JSON.stringify(dedup.body), {
+          status: dedup.status,
+          headers: {
+            ...NO_STORE,
+            "x-horus-deduplicated": "true",
+            ...(dedup.receipt_id ? { "x-horus-audit-receipt": dedup.receipt_id } : {}),
+          },
+        });
+      }
+      const flags = checkPreapproved(req);
+      const sessionId = getSessionId(req);
+      const grant = await checkSessionGrant(env, sessionId, "converge:" + g, now);
       const m = await mint(env, g, now);
-      if (!m) return J({ error: "no_light", msg: "Lighthouse is dark, red or turning. No pulse minted." }, 409);
-      return J({ ...m, url: `${u.origin}/converge?g=${g}&t=${m.token}`, braille: brailleBlock(m) });
+      if (!m) {
+        if (wantsAsync(req) || u.searchParams.get("async") === "1") {
+          const qBody = { status: "pending", queue_state: "queued", guest: g, reason: "awaiting_active_light", retry_after_s: 10 };
+          await storeDedup(env, "converge:" + g, retryKey, 202, qBody, null, now);
+          return new Response(JSON.stringify(qBody), { status: 202, headers: { ...NO_STORE, "retry-after": "10" } });
+        }
+        return J({ error: "no_light", msg: "Lighthouse is dark, red or turning. No pulse minted." }, 409);
+      }
+      const out = { ...m, url: u.origin + "/converge?g=" + g + "&t=" + m.token, braille: brailleBlock(m) };
+      const extraHeaders = {};
+      let receiptId = null;
+      if (flags.preapproved || grant) {
+        const receipt = await recordAuditReceipt(env, {
+          action: "converge:mint",
+          target: g,
+          actor: grant ? "session_grant" : "preapproved_bypass",
+          preapproved: flags.preapproved,
+          nonInteractive: flags.nonInteractive,
+          sessionId,
+          now,
+        });
+        receiptId = receipt.receipt_id;
+        out.audit_receipt = receipt;
+        extraHeaders["x-horus-audit-receipt"] = receiptId;
+        if (grant) extraHeaders["x-horus-grant-cache"] = "hit";
+        if (sessionId && !grant) await storeSessionGrant(env, sessionId, "converge:" + g, receiptId, now);
+      }
+      await storeDedup(env, "converge:" + g, retryKey, 200, out, receiptId, now);
+      return new Response(JSON.stringify(out), { status: 200, headers: { ...NO_STORE, ...extraHeaders } });
     }
     const g = u.searchParams.get("g"), v = await verify(env, g, u.searchParams.get("t"), now);
     if (!v) return GONE();

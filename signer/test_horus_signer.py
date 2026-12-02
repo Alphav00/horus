@@ -315,5 +315,40 @@ class Clamp(unittest.TestCase):
         self.assertLessEqual(hs.HEARTBEAT_S, hs.MAX_EXP_S - 900 - hs.CLOCK_SKEW_S)
 
 
+
+
+class GateHardening(unittest.TestCase):
+    def test_expanded_placeholder_patterns_rejected(self):
+        for bad in (b'<INSERT_KEY>', b'[TBD]', b'TBD', b'FIXME'):
+            self.assertIsNotNone(hs.PLACEHOLDER.search(bad))
+
+    def test_write_audit_receipt_persists_sha256_12(self):
+        import tempfile, os, json
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td:
+            st_path = os.path.join(td, 'state.json')
+            rec = hs.write_audit_receipt(st_path, {'schema_version': 1, 'action': 'signer:tick', 'seq': 1, 'preapproved': True})
+            self.assertEqual(len(rec['sha256_12']), 12)
+            lines = Path(os.path.join(td, 'audit_receipts.jsonl')).read_text(encoding='utf-8').strip().splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(json.loads(lines[0])['sha256_12'], rec['sha256_12'])
+
+    def test_defer_verify_sets_pending_without_sleeping(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        import copy
+        sk = Ed25519PrivateKey.generate()
+        pk = sk.public_key()
+        api = type('A', (), {'kv': {}, 'kv_put': lambda self, k, v, ttl=None: self.kv.update({k: v}), 'txt_upsert': lambda self, n, t, ttl: None})()
+        http = type('H', (), {'get': lambda self, u: (503, b'')})()
+        sleeps = []
+        with open('/tmp/horus-repo/signer/chart.template.json', encoding='utf-8') as fh:
+            tmpl = json.load(fh)
+        ctl = hs.Controller(api, http, sk.sign, [pk], tmpl, 'proto', clock=lambda: 1800000000, sleep=lambda x: sleeps.append(x), defer_verify=True)
+        st = dict(hs.NEW_STATE)
+        out = ctl.publish(st, 'GpFl3W', 'async test', verify=True)
+        self.assertEqual(sleeps, [])
+        self.assertEqual(out['pending_verify_seq'], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
