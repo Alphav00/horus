@@ -17,6 +17,7 @@ import {
 } from "./gates.js";
 import { handleBlok, BLOK_FILES } from "./blok.js";
 import { STUDIO_HTML } from "./studio.js";
+import { handleContracts } from "./contracts.js";
 // Worker `horus`: Layers 2 and 3 of the Horus Lattice Beacon.
 // It serves what the bld-golden signer wrote to KV and records signed sightings.
 // It holds no signing key and never writes a chart, a signature or DNS.
@@ -58,6 +59,7 @@ function ip48(ip) {
 
 export default {
   async fetch(req, env, ctx) {
+const contractRes = handleContracts(req); if (contractRes) return contractRes;
 const CAS = /^\/v1\/(artifacts|manifests)\/([0-9a-f]{64})(\.(?:py|md|json|xml|txt|js|zip))?$/;
 const TYPES = { py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json",
   xml: "text/plain; charset=utf-8", txt: "text/plain; charset=utf-8", js: "text/plain; charset=utf-8", zip: "application/zip" };

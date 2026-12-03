@@ -25,9 +25,9 @@ Two rules JSON Schema cannot carry are enforced by `check.py`:
   `"\uFEFFB"` as a choice. `examples/valid/ecma-whitespace-edge.json` and
   `examples/invalid/bom-padded-choice.json` cover this.
 
-The `$id` (https://horus.pathofphi.com/contracts/silas-vance-answers.schema.json) is not served
-yet: the deployed Worker answers 404 for `/contracts/`. Serving it is a Worker deploy, which needs
-Chi's "go".
+The `$id` (https://horus.pathofphi.com/contracts/silas-vance-answers.schema.json) is served by the
+Worker once `deploy/worker.candidate.js` is deployed (a deploy needs Chi's "go"). The Worker embeds
+this file; after editing it, run `node tools/gen-contract.mjs` (and `--check` in review).
 
 Canonical sha256 (keys sorted, compact separators, UTF-8):
 `e19d763fc33b1c14312dacd2af69f4b39f20e88f80ab886330120c83f67a1900`.
