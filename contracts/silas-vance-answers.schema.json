@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.pathofphi.com/contracts/silas-vance-answers.schema.json",
+  "title": "SilasVanceAnswerSet",
+  "description": "Contract for operator responses, including rationale and lattice citations. Strict: closed objects, non-empty trimmed strings, at least one answer and one citation each. question_id uniqueness across answers cannot be expressed in JSON Schema; contracts/check.py enforces it.",
+  "type": "object",
+  "required": ["answers"],
+  "additionalProperties": false,
+  "properties": {
+    "answers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/answer" }
+    }
+  },
+  "$defs": {
+    "answer": {
+      "type": "object",
+      "required": ["question_id", "selected_choice", "rationale", "citations"],
+      "additionalProperties": false,
+      "properties": {
+        "question_id": { "$ref": "#/$defs/questionId" },
+        "selected_choice": { "$ref": "#/$defs/choice" },
+        "rationale": { "$ref": "#/$defs/rationale" },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/citation" }
+        }
+      }
+    },
+    "questionId": {
+      "description": "Stable id of the question: letters, digits and . _ : - only, starting with a letter or digit.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "choice": {
+      "description": "The chosen option, as given in the question. No leading or trailing whitespace.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "rationale": {
+      "description": "Why this choice was made. Must contain visible text.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "\\S"
+    },
+    "citation": {
+      "description": "A Lattice reference: a URL or a Biblios/Lattice path. No whitespace.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^\\S+$"
+    }
+  }
+}

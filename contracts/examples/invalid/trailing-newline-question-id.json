@@ -1,0 +1,10 @@
+{
+  "answers": [
+    {
+      "question_id": "q1\n",
+      "selected_choice": "Option A",
+      "rationale": "A trailing newline is whitespace outside the allowed characters; JSON Schema's $ does not match before it.",
+      "citations": ["10-lattice/decisions/decision-ledger.md"]
+    }
+  ]
+}
