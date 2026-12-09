@@ -7,6 +7,7 @@ Private mirror. No keys, tokens or secrets (scanned before push). Deploys still 
 | live/worker.bundle.js | **Exactly what is deployed** as Worker `horus` (sha256 prefix 123198d951627da8, matched against Cloudflare 2026-11-29) | /opt/bld-golden/horus-src/lh015/worker.lighthouse-015.js |
 | worker/src/*, worker/wrangler.jsonc | Last unbundled source on disk (2026-11-24). **Stale**: lacks /v1 upload point and /skills | /opt/bld-golden/horus/worker/ |
 | signer/* | bld-golden signer, swarm scripts, chart templates | /opt/bld-golden/horus/signer/ |
+| signer/swarm_read.py | _swarm reader check (spec v0.7 §0–0.2): returns LIVE/STANDBY/STALE/DARK/UNVERIFIED and REJECT_UNVERIFIED → ABORT_STALE → HEAVE_TO. Read-only. Tests: `cd signer && python3 -m unittest test_swarm_read` | written here, 2026-12-09 (SW-1) |
 | contracts/* | SilasVanceAnswerSet JSON Schema (strict), examples and `check.py`; see contracts/README.md. Not served by the Worker yet | written here, 2026-11-30 |
 
 Known drift: live code was produced by patching bundles in /opt/bld-golden/horus-src/, not from worker/src. See open issue in the first analysis.
