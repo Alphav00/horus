@@ -15,6 +15,7 @@ import {
   storeSessionGrant,
   wantsAsync,
 } from "./gates.js";
+import { handleGateEvaluate } from "./envelope.js";
 import { handleBlok, BLOK_FILES } from "./blok.js";
 import { STUDIO_HTML } from "./studio.js";
 // Worker `horus`: Layers 2 and 3 of the Horus Lattice Beacon.
@@ -80,6 +81,7 @@ const reqPath = new URL(req.url).pathname;
 if (reqPath === "/v1/approvals" || reqPath.startsWith("/v1/approvals/")) {
   return handleApprovals(req, env, Math.floor(Date.now() / 1000), tokenOk);
 }
+if (reqPath === "/v1/gate/evaluate") return handleGateEvaluate(req, env, Date.now(), tokenOk);
 const m = reqPath.match(CAS);
 if (m) {
   const [, kind, hash, ext] = m;
