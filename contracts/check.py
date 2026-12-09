@@ -18,6 +18,7 @@ import re
 import sys
 from pathlib import Path
 
+import zp  # shared ZP-01..06 table, see zp-rules.json
 from jsonschema import Draft202012Validator, ValidationError, validators
 
 HERE = Path(__file__).resolve().parent
@@ -77,8 +78,18 @@ def errors_for(doc, validator) -> list:
 
 def check_file(path: Path, validator) -> list:
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_bytes().decode("utf-8")
     except (OSError, ValueError) as exc:
+        return [f"cannot read JSON: {exc}"]
+    zp_errors = [
+        f"(file): {rule_id} failed, {res['violation_count']} hit(s), first {res['first']!r}"
+        for rule_id, res in ((r, zp.evaluate(text)[r]) for r in zp.RULE_IDS) if not res["passed"]
+    ]
+    if zp_errors:
+        return zp_errors
+    try:
+        doc = json.loads(text)
+    except ValueError as exc:
         return [f"cannot read JSON: {exc}"]
     return errors_for(doc, validator)
 

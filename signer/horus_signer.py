@@ -28,6 +28,11 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+# ZP-01..06: shared table in ../contracts (zp.py + zp-rules.json). Fails closed if missing.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts"))
+import zp  # noqa: E402
+zp.load_rules()  # raises ZpTableError at start-up, before any publish
+
 BASE = "/opt/bld-golden/horus"
 VAULT = "/opt/bld-golden/secrets/stack.env.sops"
 ACCOUNT_ID = "6434b48ad9cb48899c80a75c8804bade"
@@ -51,7 +56,6 @@ VERIFY_WAIT_S = 10
 MAX_SIGHTING_KEYS = 200
 
 FIELD = re.compile(r"^[A-Za-z0-9_/-]+$")
-PLACEHOLDER = re.compile(rb"\{[A-Z][A-Z0-9_]*[:}]|<(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9_-]*>|\[(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9 _-]*\]|\b(?:TBD|FIXME|PLACEHOLDER_TOKEN)\b")
 
 NEW_STATE = {
     "seq": 0, "action_seq": 0, "exp": 0, "h": "",
@@ -107,8 +111,9 @@ def build_chart(template, st, client_protocol):
     if st["range"] not in chart["chart"]["range_scopes"]:
         raise PublishError("range is not in chart.range_scopes")
     raw = json.dumps(chart, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if PLACEHOLDER.search(raw):
-        raise PublishError("chart still contains a placeholder; refusing to sign")
+    hit = zp.first_violation(raw.decode("utf-8"))
+    if hit:
+        raise PublishError(f"chart fails {hit[0]} ({hit[1]!r}); refusing to sign")
     return raw
 
 

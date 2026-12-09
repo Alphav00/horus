@@ -319,8 +319,13 @@ class Clamp(unittest.TestCase):
 
 class GateHardening(unittest.TestCase):
     def test_expanded_placeholder_patterns_rejected(self):
-        for bad in (b'<INSERT_KEY>', b'[TBD]', b'TBD', b'FIXME'):
-            self.assertIsNotNone(hs.PLACEHOLDER.search(bad))
+        for bad in ('<INSERT_KEY>', '[TBD]', 'TBD', 'FIXME'):
+            self.assertEqual(hs.zp.first_violation(bad)[0], 'ZP-01')
+
+    def test_signer_uses_shared_zp_table(self):
+        for bad, rule in (('stub...', 'ZP-02'), ('\ufeffx', 'ZP-05'), ('a &amp; b', 'ZP-06')):
+            self.assertEqual(hs.zp.first_violation(bad)[0], rule)
+        self.assertIsNone(hs.zp.first_violation('{"seq":1,"light":"GpFl3W"}'))
 
     def test_write_audit_receipt_persists_sha256_12(self):
         import tempfile, os, json

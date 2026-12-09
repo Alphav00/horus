@@ -1,5 +1,6 @@
 // Horus Gate Hardening: pre-approved bypass + audit receipts, decoupled async approval wait state,
 // session-scoped grant cache, retry deduplication, and zero-placeholder / KV persistence alignment.
+import { findZpViolation } from "./zp.js";
 
 const SAFE_HEADERS = {
   "content-security-policy": "sandbox; default-src 'none'",
@@ -17,20 +18,9 @@ const SESSION_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const RETRY_RE = /^[A-Za-z0-9_.:-]{8,128}$/;
 const ACTION_RE = /^[A-Za-z0-9_.:/-]{1,64}$/;
 
-const PLACEHOLDER_PATTERNS = [
-  /\{[A-Z][A-Z0-9_]*[:}]/,
-  /<(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9_-]*>/,
-  /\[(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9 _-]*\]/,
-  /\b(?:TBD|FIXME|PLACEHOLDER_TOKEN)\b/,
-];
-
+// ZP-01..06 come from the shared table contracts/zp-rules.json (see zp.js).
 export function findPlaceholder(text) {
-  if (typeof text !== "string" || !text.length) return { ok: true };
-  for (const re of PLACEHOLDER_PATTERNS) {
-    const m = text.match(re);
-    if (m) return { ok: false, gate: "ZP-01", match: m[0] };
-  }
-  return { ok: true };
+  return findZpViolation(text);
 }
 
 export async function sha256_12(input) {
@@ -180,7 +170,7 @@ export async function handleApprovals(req, env, now, tokenOkFn) {
     const phAction = findPlaceholder(action);
     const phTarget = findPlaceholder(target);
     if (!phAction.ok || !phTarget.ok) {
-      return jsonRes({ error: "placeholder_detected", gate: "ZP-01" }, 422);
+      return jsonRes({ error: "placeholder_detected", gate: (phAction.ok ? phTarget : phAction).gate }, 422);
     }
 
     const sessionId = getSessionId(req) || (typeof body?.session_id === "string" && SESSION_RE.test(body.session_id) ? body.session_id : null);

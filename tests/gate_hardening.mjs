@@ -50,6 +50,23 @@ const authH = { authorization: 'Bearer test-publish-token' };
   assert.equal(j.gate, 'ZP-01');
 }
 
+// 1b. ZP-02..06 from the shared table, and a leading BOM is not silently dropped
+for (const [body, path, gate] of [
+  ['\ufeff{"name":"bom"}', '/v1/manifests/', 'ZP-05'],
+  ['def run():\n    ...\n', '/v1/artifacts/{h}.py', 'ZP-02'],
+  ['Fish &amp; chips\n', '/v1/artifacts/{h}.md', 'ZP-06'],
+]) {
+  const env = mkEnv();
+  const h = sha256(body);
+  const url = 'https://horus.pathofphi.com' + (path.includes('{h}') ? path.replace('{h}', h) : path + h);
+  const r = await worker.fetch(new Request(url, { method: 'PUT', headers: authH, body }), env, ctx);
+  assert.equal(r.status, 422, gate);
+  const j = await r.json();
+  assert.equal(j.error, 'placeholder_detected');
+  assert.equal(j.gate, gate);
+  assert.equal(env.kv.size, 0, gate + ' wrote nothing');
+}
+
 // 2. Pre-approved bypass + audit receipt + session grant cache + retry dedup on CAS PUT
 {
   const env = mkEnv();

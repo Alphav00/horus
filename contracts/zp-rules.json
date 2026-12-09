@@ -1,0 +1,59 @@
+{
+  "kind": "horus-zp-rules",
+  "version": "1.0.0",
+  "source": "lattice .boot/standards.md section 2, mapped to ZP-01..06 by Chi's decision of 2026-12-09",
+  "note": "One table for the Worker, the signer and contracts/check.py. Patterns use the syntax JavaScript (u flag) and Python (re.ASCII) read the same way. For a rule with hint_allow, a match is not counted when the text before it, back to the nearest quote, backtick, > or line start, matches hint_allow (UI hints such as a Loading label).",
+  "rules": [
+    {
+      "id": "ZP-01",
+      "title": "Placeholder and template markers",
+      "patterns": [
+        "\\{[A-Z][A-Z0-9_]*[:}]",
+        "\\{\\{\\s*[A-Za-z_][A-Za-z0-9_.-]*\\s*\\}\\}",
+        "\\$\\{[A-Z][A-Z0-9_]*\\}",
+        "<(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9_-]*>",
+        "\\[(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9 _-]*\\]",
+        "\\b(?:TBD|FIXME|PLACEHOLDER_TOKEN)\\b",
+        "(?://|#|<!--)[ \\t]*(?:TODO|XXX)\\b"
+      ]
+    },
+    {
+      "id": "ZP-02",
+      "title": "Ellipsis stubs",
+      "patterns": [
+        "(?<![.])(?:\\.\\.\\.|\\u2026)(?![.A-Za-z_$\\[{(])"
+      ],
+      "hint_allow": "^\\s*(?:Paste|Enter|Search|Filter|Loading)\\b"
+    },
+    {
+      "id": "ZP-03",
+      "title": "Empty or no-op event handlers",
+      "patterns": [
+        "\\bon[a-z]+\\s*=\\s*[\"']\\s*(?:return\\s+false;?\\s*)?[\"']",
+        "(?:\\bfunction\\b[^{()]*\\([^()]*\\)|=>)\\s*\\{\\s*(?:return;?|console\\.log\\([^()]*\\);?)?\\s*\\}"
+      ]
+    },
+    {
+      "id": "ZP-04",
+      "title": "Hardcoded KPIs and static table rows",
+      "patterns": [
+        "<tbody\\b[^>]*>\\s*<tr\\b",
+        "\\bid\\s*=\\s*[\"'](?:total_nodes|failing_nodes|max_heartbeats|boundary_leaks)[\"'][^>]*>\\s*[0-9]"
+      ]
+    },
+    {
+      "id": "ZP-05",
+      "title": "UTF-8 byte order mark",
+      "patterns": [
+        "\\uFEFF"
+      ]
+    },
+    {
+      "id": "ZP-06",
+      "title": "HTML entities",
+      "patterns": [
+        "&(?:[A-Za-z][A-Za-z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6});"
+      ]
+    }
+  ]
+}
