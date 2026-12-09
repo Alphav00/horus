@@ -320,12 +320,20 @@ class Clamp(unittest.TestCase):
 class GateHardening(unittest.TestCase):
     def test_expanded_placeholder_patterns_rejected(self):
         for bad in ('<INSERT_KEY>', '[TBD]', 'TBD', 'FIXME'):
-            self.assertEqual(hs.zp.first_violation(bad)[0], 'ZP-01')
+            self.assertEqual(hs.load_zp().first_violation(bad)[0], 'ZP-01')
 
     def test_signer_uses_shared_zp_table(self):
         for bad, rule in (('stub...', 'ZP-02'), ('\ufeffx', 'ZP-05'), ('a &amp; b', 'ZP-06')):
-            self.assertEqual(hs.zp.first_violation(bad)[0], rule)
-        self.assertIsNone(hs.zp.first_violation('{"seq":1,"light":"GpFl3W"}'))
+            self.assertEqual(hs.load_zp().first_violation(bad)[0], rule)
+        self.assertIsNone(hs.load_zp().first_violation('{"seq":1,"light":"GpFl3W"}'))
+
+    def test_missing_zp_refuses_to_sign_but_import_works(self):
+        import importlib, sys as _sys
+        from unittest import mock
+        with mock.patch.dict(_sys.modules, {'zp': None}):
+            with self.assertRaises(hs.PublishError):
+                hs.load_zp()
+        self.assertTrue(hasattr(importlib.import_module('horus_signer'), 'verify_txt'))
 
     def test_write_audit_receipt_persists_sha256_12(self):
         import tempfile, os, json

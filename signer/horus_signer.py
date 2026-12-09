@@ -28,11 +28,6 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-# ZP-01..06: shared table in ../contracts (zp.py + zp-rules.json). Fails closed if missing.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts"))
-import zp  # noqa: E402
-zp.load_rules()  # raises ZpTableError at start-up, before any publish
-
 BASE = "/opt/bld-golden/horus"
 VAULT = "/opt/bld-golden/secrets/stack.env.sops"
 ACCOUNT_ID = "6434b48ad9cb48899c80a75c8804bade"
@@ -111,6 +106,7 @@ def build_chart(template, st, client_protocol):
     if st["range"] not in chart["chart"]["range_scopes"]:
         raise PublishError("range is not in chart.range_scopes")
     raw = json.dumps(chart, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    zp = load_zp()
     hit = zp.first_violation(raw.decode("utf-8"))
     if hit:
         raise PublishError(f"chart fails {hit[0]} ({hit[1]!r}); refusing to sign")
@@ -350,6 +346,18 @@ class Http:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, b""
+
+
+def load_zp():
+    """ZP-01..06 from signer/zp.py + signer/zp-rules.json, byte copies of contracts/ (a test keeps
+    them equal), so deploying signer/* is enough. Loaded only when a chart is signed: the _swarm
+    renewer imports this module and must not depend on it. Missing or broken: refuse to sign."""
+    try:
+        import zp
+        zp.load_rules()
+    except Exception as exc:
+        raise PublishError(f"ZP gate unavailable ({type(exc).__name__}: {exc}); refusing to sign") from exc
+    return zp
 
 
 def load_secrets(names):

@@ -22,9 +22,13 @@ function compile(table) {
 
 const RULES = compile(ZP_TABLE);
 
+const HINT_LOOKBACK = 200; // bounded so the hint check stays linear on large inputs
+
 function segmentBefore(text, pos) {
-  const start = Math.max(...["\n", "\"", "'", "`", ">"].map((c) => text.lastIndexOf(c, pos - 1))) + 1;
-  return text.slice(start, pos);
+  const lo = Math.max(0, pos - HINT_LOOKBACK);
+  const win = text.slice(lo, pos);
+  const start = Math.max(...["\n", "\"", "'", "`", ">"].map((c) => win.lastIndexOf(c))) + 1;
+  return win.slice(start);
 }
 
 // Returns zp_checks shaped as gate-zp-macro, plus a diagnostic `first` match per rule.

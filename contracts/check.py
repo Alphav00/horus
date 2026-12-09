@@ -81,9 +81,10 @@ def check_file(path: Path, validator) -> list:
         text = path.read_bytes().decode("utf-8")
     except (OSError, ValueError) as exc:
         return [f"cannot read JSON: {exc}"]
+    zp_res = zp.evaluate(text)
     zp_errors = [
-        f"(file): {rule_id} failed, {res['violation_count']} hit(s), first {res['first']!r}"
-        for rule_id, res in ((r, zp.evaluate(text)[r]) for r in zp.RULE_IDS) if not res["passed"]
+        f"(file): {r} failed, {zp_res[r]['violation_count']} hit(s), first {zp_res[r]['first']!r}"
+        for r in zp.RULE_IDS if not zp_res[r]["passed"]
     ]
     if zp_errors:
         return zp_errors

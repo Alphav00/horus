@@ -28,7 +28,10 @@ const cases = [
   "x...", "...rest", "a....b", "Loading...", "\"Search all\u2026\"", "> Filter...", "end\u2026",
   "<a onclick=\"\">x</a>", "function f() { return; }", "() => { console.log(1); }", "() => { work(); }",
   "<tbody>\n <tr>", "<tbody>{rows}</tbody>", "id='failing_nodes'>7", "\ufeff", "a\ufeffb",
-  "&nbsp;", "&#169;", "&#x1F600;", "& b;", "AT&T;", "café ✓ ⌬",
+  "&nbsp;", "&#169;", "&#x1F600;", "& b;", "AT&T;", "caf\u00e9 \u2713 \u232c",
+  // Unicode spaces: JS \s would match these, Python re.ASCII would not; the table uses ASCII only.
+  "{{\u00a0name\u00a0}}", "() =>\u2003{}", "() => {\u3000}", "<tbody>\u2028<tr>", "\u00a0Loading...",
+  "onclick=\"\u00a0\"", "id=\"total_nodes\">\u20097", "{{ name\u200a}}",
 ];
 const js = cases.map((c) => { const r = evaluateZp(c); return ZP_RULE_IDS.map((id) => r[id].violation_count).concat(r.utf8_bom_count, r.html_entity_count); });
 const py = JSON.parse(execFileSync("python3", ["-I", "-c",
@@ -36,5 +39,14 @@ const py = JSON.parse(execFileSync("python3", ["-I", "-c",
   "print(json.dumps([[zp.evaluate(c)[i]['violation_count'] for i in zp.RULE_IDS]+[zp.evaluate(c)['utf8_bom_count'],zp.evaluate(c)['html_entity_count']] for c in cs]))",
   path.join(root, "contracts")], { input: JSON.stringify(cases) }).toString());
 cases.forEach((c, i) => assert.deepEqual(js[i], py[i], "parity: " + JSON.stringify(c)));
+
+// Large adversarial inputs must stay linear (audit finding 1: 720 KB took 26 s before).
+for (const text of ["function ".repeat(80000), "=>{" + " ".repeat(1000000), "<tbody".repeat(150000),
+  "x".repeat(1000000) + "...", "{{" + " ".repeat(1000000), "id=".repeat(300000)]) {
+  const t0 = performance.now();
+  evaluateZp(text);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 5000, `slow (${Math.round(ms)} ms) on ${JSON.stringify(text.slice(0, 12))}`);
+}
 
 console.log(`zp fixtures ${n} ok, parity cases ${cases.length} ok`);

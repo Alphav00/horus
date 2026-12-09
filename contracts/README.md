@@ -70,5 +70,12 @@ python3 -m unittest contracts/test_zp.py      # fixtures, Python side
 node tests/zp.mjs                             # fixtures, Worker side, and JS/Python parity
 ```
 
-Deploy note: the signer now imports `../contracts/zp.py`, so `/opt/bld-golden/horus/contracts/`
-must hold `zp.py` and `zp-rules.json` before the next signer run; without them it refuses to start.
+Deploy note: `signer/zp.py` and `signer/zp-rules.json` are byte copies of the files here
+(`test_signer_copy_is_byte_identical` keeps them equal; change both together), so copying
+`signer/*` to `/opt/bld-golden/horus/signer/` deploys the gate with the signer. The signer loads
+the gate only when it signs a chart: if the files are missing it refuses to sign that chart, and
+the `_swarm` renewer, which imports the signer module, still starts.
+
+Every repeat in the table is bounded and whitespace is the ASCII class only, so the gate stays
+linear on large uploads and the Worker (JavaScript) and the signer (Python) give the same verdict.
+`test_rules_have_no_unbounded_repeats_or_unicode_whitespace` enforces both.

@@ -48,9 +48,13 @@ def _rules():
     return _RULES
 
 
+HINT_LOOKBACK = 200  # bounded so the hint check stays linear on large inputs
+
+
 def _segment_before(text: str, pos: int) -> str:
-    start = max(text.rfind(c, 0, pos) for c in "\n\"'`>") + 1
-    return text[start:pos]
+    lo = max(0, pos - HINT_LOOKBACK)
+    start = max(text.rfind(c, lo, pos) for c in "\n\"'`>") + 1
+    return text[max(start, lo):pos]
 
 
 def evaluate(text: str) -> dict:

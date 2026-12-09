@@ -54,6 +54,13 @@ def vault_slots() -> dict:
     return slots
 
 
+def restore(backup: str):
+    """Put the encrypted vault back atomically: copy to a temp file beside it, then os.replace."""
+    tmp = f"{VAULT}.restore-{os.getpid()}"
+    shutil.copy2(backup, tmp)
+    os.replace(tmp, VAULT)
+
+
 def fail(msg: str, code: int = 1):
     print("ABORT:", msg, file=sys.stderr)
     sys.exit(code)
@@ -96,8 +103,8 @@ def main(argv) -> int:
             serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         if got != pub_raw:
             raise RuntimeError("vault slot does not round-trip to the new public key")
-    except Exception as exc:  # restore the encrypted vault exactly as it was
-        shutil.copy2(backup, VAULT)
+    except BaseException as exc:  # includes Ctrl-C: restore the encrypted vault exactly as it was
+        restore(backup)
         detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else type(exc).__name__
         fail(f"could not store the key in the vault ({detail}); vault restored from {backup}. "
              f"Nothing was written. If your sops cannot 'set' dotenv files, tell the thread.")
@@ -109,6 +116,13 @@ def main(argv) -> int:
             fh.write(pub_b64u + "\n")
         with open(PUB_PEM, "xb") as fh:
             fh.write(pub_pem)
+    except BaseException as exc:
+        for path in (PUB, PUB_PEM):
+            if os.path.exists(path):
+                os.remove(path)
+        restore(backup)
+        fail(f"could not write the public key files ({type(exc).__name__}); removed them and restored "
+             f"the vault from {backup}, so the slot is empty again. Fix the cause and run again.")
     finally:
         os.umask(old_umask)
 
