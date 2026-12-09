@@ -60,6 +60,9 @@ it, so they cannot drift. The rules map `.boot/standards.md` section 2 (Chi, 202
 | ZP-05 | U+FEFF byte order mark anywhere (`utf8_bom_count`) |
 | ZP-06 | HTML entities, named or numeric (`html_entity_count`) |
 
+Scope (Chi, 2026-12-09): Worker uploads and approvals enforce only the table's `upload_rules`,
+ZP-01 and ZP-05. The signer, before it signs a chart, and `check.py` enforce all six.
+
 Each evaluator returns `zp_checks` in the shape of gate-zp-macro. A missing or malformed table
 fails closed. `zp-fixtures/fail/` holds files that each fail exactly the rule they are named
 after; `zp-fixtures/pass/` holds files that pass every rule. The rule table, its tests and the

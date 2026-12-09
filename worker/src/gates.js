@@ -1,6 +1,6 @@
 // Horus Gate Hardening: pre-approved bypass + audit receipts, decoupled async approval wait state,
 // session-scoped grant cache, retry deduplication, and zero-placeholder / KV persistence alignment.
-import { findZpViolation } from "./zp.js";
+import { findZpViolation, ZP_UPLOAD_RULES } from "./zp.js";
 
 const SAFE_HEADERS = {
   "content-security-policy": "sandbox; default-src 'none'",
@@ -18,9 +18,9 @@ const SESSION_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const RETRY_RE = /^[A-Za-z0-9_.:-]{8,128}$/;
 const ACTION_RE = /^[A-Za-z0-9_.:/-]{1,64}$/;
 
-// ZP-01..06 come from the shared table contracts/zp-rules.json (see zp.js).
+// Uploads and approvals enforce the table's upload_rules (ZP-01 and ZP-05, Chi 2026-12-09).
 export function findPlaceholder(text) {
-  return findZpViolation(text);
+  return findZpViolation(text, ZP_UPLOAD_RULES);
 }
 
 export async function sha256_12(input) {

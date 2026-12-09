@@ -22,6 +22,15 @@ function compile(table) {
 
 const RULES = compile(ZP_TABLE);
 
+// Chi, 2026-12-09: uploads and approvals enforce only these; the signer and check.py use all six.
+export const ZP_UPLOAD_RULES = (() => {
+  const ids = ZP_TABLE.upload_rules;
+  if (!Array.isArray(ids) || !ids.length || ids.some((id) => !ZP_RULE_IDS.includes(id))) {
+    throw new Error("ZP rule table upload_rules must list known rule ids");
+  }
+  return Object.freeze([...ids]);
+})();
+
 const HINT_LOOKBACK = 200; // bounded so the hint check stays linear on large inputs
 
 function segmentBefore(text, pos) {
@@ -51,11 +60,12 @@ export function evaluateZp(text) {
   return out;
 }
 
-// First failing rule, in ZP order, or { ok: true }.
-export function findZpViolation(text) {
+// First failing rule among `ids` (default all six), in ZP order, or { ok: true }.
+export function findZpViolation(text, ids = ZP_RULE_IDS) {
   if (typeof text !== "string" || !text.length) return { ok: true };
   const res = evaluateZp(text);
   for (const id of ZP_RULE_IDS) {
+    if (!ids.includes(id)) continue;
     if (!res[id].passed) return { ok: false, gate: id, match: res[id].first };
   }
   return { ok: true };

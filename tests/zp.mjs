@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { evaluateZp, findZpViolation, ZP_RULE_IDS } from "../worker/src/zp.js";
+import { evaluateZp, findZpViolation, ZP_RULE_IDS, ZP_UPLOAD_RULES } from "../worker/src/zp.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fix = path.join(root, "contracts", "zp-fixtures");
@@ -22,6 +22,9 @@ for (const f of readdirSync(path.join(fix, "pass")).sort()) { assert.deepEqual(f
 assert.deepEqual(findZpViolation(""), { ok: true });
 assert.equal(findZpViolation("<INSERT_TOKEN>").gate, "ZP-01");
 assert.equal(findZpViolation("a &amp; b").gate, "ZP-06");
+assert.deepEqual(ZP_UPLOAD_RULES, ["ZP-01", "ZP-05"]);
+assert.deepEqual(findZpViolation("a &amp; b", ZP_UPLOAD_RULES), { ok: true });
+assert.equal(findZpViolation("\ufeffx", ZP_UPLOAD_RULES).gate, "ZP-05");
 
 const cases = [
   "<INSERT_TOKEN>", "{{ name }}", "${API_KEY}", "// TODO later", "FIXME", "plain text",
