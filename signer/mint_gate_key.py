@@ -94,7 +94,7 @@ def main(argv) -> int:
     shutil.copy2(VAULT, backup)  # still encrypted; restore point
     try:
         subprocess.run(
-            ["sops", "set", "--value-stdin", VAULT, f'["{SLOT}"]'],
+            ["sops", "set", "--input-type", "dotenv", "--output-type", "dotenv", "--value-stdin", VAULT, f'["{SLOT}"]'],
             input=f'"{priv_pem_b64}"', text=True, capture_output=True, check=True, env=SOPS_ENV,
         )
         stored = vault_slots().get(SLOT, "")

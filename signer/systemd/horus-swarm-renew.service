@@ -8,3 +8,17 @@ Type=oneshot
 # Live writes: --preapproved is Chi's go for SW-2. Remove it to make every tick fail closed.
 ExecStart=/usr/bin/python3 /opt/bld-golden/horus/signer/swarm_renew.py --non-interactive --preapproved
 TimeoutStartSec=60
+# Hardening (mirrors horus-signer.service; tested with a --dry-run under the same properties on BLD).
+# The vault read needs /root (sops age key), so ProtectHome is read-only, not yes.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/bld-golden/horus/state /run/lock
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077

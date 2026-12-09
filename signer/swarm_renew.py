@@ -15,6 +15,7 @@ Hard limits:
 import argparse
 import base64
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -127,6 +128,21 @@ def current_record(api):
     return found[0]["content"].strip('"')
 
 
+def write_receipt(state_path, receipt):
+    """Append one audit receipt next to the state file.
+
+    Kept here, not taken from horus_signer: the signer deployed on bld-golden can be older
+    than main and lack write_audit_receipt (first live tick, 2026-12-09). Same format.
+    """
+    raw = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    receipt = dict(receipt, sha256_12=hashlib.sha256(raw).hexdigest()[:12])
+    audit_path = os.path.join(os.path.dirname(os.path.abspath(state_path)), "audit_receipts.jsonl")
+    with open(audit_path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(receipt, separators=(",", ":")) + "\n")
+    hs.log(f"AUDIT_RECEIPT sha256_12={receipt['sha256_12']} action={receipt.get('action')}")
+    return receipt
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="read only; print the record that would be written")
@@ -166,11 +182,15 @@ def main(argv=None):
             return 0
         api.txt_upsert(NAME, txt, TTL)
         hs.log(f"SWARM_RENEWED seq {cur['seq'] + 1} beacon {horus_seq} ({reason})")
-        hs.write_audit_receipt(args.state, {
-            "schema_version": 1, "action": "swarm:renew", "seq": cur["seq"] + 1,
-            "beacon": horus_seq, "light": cur["light"], "reason": reason,
-            "preapproved": True, "non_interactive": bool(args.non_interactive), "ts": now,
-        })
+        try:
+            write_receipt(args.state, {
+                "schema_version": 1, "action": "swarm:renew", "seq": cur["seq"] + 1,
+                "beacon": horus_seq, "light": cur["light"], "reason": reason,
+                "preapproved": True, "non_interactive": bool(args.non_interactive), "ts": now,
+            })
+        except Exception as exc:      # the record IS written; only the receipt is missing
+            hs.log(f"SWARM_RECEIPT_ERROR {type(exc).__name__}; record seq {cur['seq'] + 1} was written")
+            return 4
         return 0
     except Held as exc:
         hs.log(f"SWARM_HELD {exc}")
