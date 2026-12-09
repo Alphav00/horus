@@ -50,6 +50,14 @@ def _unverified(reason, **extra):
     return _result("UNVERIFIED", REJECT_UNVERIFIED, reason, **extra)
 
 
+def _verify(txt, pubkeys):
+    """verify_txt that fails closed: a malformed base64url sig is a bad signature."""
+    try:
+        return hs.verify_txt(txt, pubkeys)
+    except ValueError:                 # binascii.Error is a ValueError
+        return False
+
+
 def read_swarm(swarm_answers, swarm_ad, horus_answers, horus_ad,
                swarm_pubs, horus_pubs, now, board_bytes=None, peer_lights=()):
     """Return the reader result for one _swarm lookup.
@@ -70,12 +78,12 @@ def read_swarm(swarm_answers, swarm_ad, horus_answers, horus_ad,
     m = SWARM_RE.match(txt or "")
     if not m:
         return _unverified("_swarm record is empty or does not parse as v=sw1")
-    if not hs.verify_txt(txt, swarm_pubs):
+    if not _verify(txt, swarm_pubs):
         return _unverified("_swarm signature does not verify against SWARM.pub")
     if not horus_answers or len(horus_answers) != 1 or horus_ad is not True:
         return _unverified("_horus is missing, not unique or not DNSSEC-valid")
     hm = HORUS_SEQ_RE.match(horus_answers[0] or "")
-    if not hm or not hs.verify_txt(horus_answers[0], horus_pubs):
+    if not hm or not _verify(horus_answers[0], horus_pubs):
         return _unverified("_horus is not K1/K2-signed; its seq can't be trusted")
     rec = {k: (int(v) if k in ("seq", "exp", "beacon") else v) for k, v in m.groupdict().items()}
     horus_seq = int(hm.group("seq"))

@@ -112,6 +112,10 @@ class Reader(unittest.TestCase):
             "_horus AD false": dict(horus_ad=False),
             "_horus missing": dict(horus_answers=[]),
             "_horus forged": dict(horus_answers=[self.horus_txt.replace("seq=1184", "seq=1185")]),
+            # audit finding (Gemini, PR 5): a sig of length 1 mod 4 must not raise
+            "_horus sig 85 chars": dict(horus_answers=[self.horus_txt.rpartition("; sig=")[0] + "; sig=" + "A" * 85]),
+            "_horus sig 1 char": dict(horus_answers=[self.horus_txt.rpartition("; sig=")[0] + "; sig=A"]),
+            "_horus sig not base64": dict(horus_answers=[self.horus_txt.rpartition("; sig=")[0] + "; sig=" + "*" * 86]),
         }
         for name, kw in cases.items():
             with self.subTest(name):
