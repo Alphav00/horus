@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Horus _swarm renewal tick every 120 s
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=120
+AccuracySec=5
+Persistent=false
+
+[Install]
+WantedBy=timers.target
