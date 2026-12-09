@@ -50,6 +50,25 @@ const authH = { authorization: 'Bearer test-publish-token' };
   assert.equal(j.gate, 'ZP-01');
 }
 
+// 1b. Uploads enforce only upload_rules (ZP-01, ZP-05; Chi 2026-12-09). A leading BOM is not dropped.
+{
+  const env = mkEnv();
+  const body = '\ufeff{"name":"bom"}';
+  const r = await worker.fetch(new Request('https://horus.pathofphi.com/v1/manifests/' + sha256(body), { method: 'PUT', headers: authH, body }), env, ctx);
+  assert.equal(r.status, 422);
+  const j = await r.json();
+  assert.equal(j.error, 'placeholder_detected');
+  assert.equal(j.gate, 'ZP-05');
+  assert.equal(env.kv.size, 0);
+}
+for (const [body, ext] of [['def run():\n    ...\n', '.py'], ['Fish &amp; chips\n', '.md'], ['<tbody><tr><td>1</td></tr></tbody>\n', '.md']]) {
+  const env = mkEnv();
+  const r = await worker.fetch(new Request('https://horus.pathofphi.com/v1/artifacts/' + sha256(body) + ext, {
+    method: 'PUT', headers: { ...authH, 'x-horus-preapproved': 'true', 'x-horus-non-interactive': 'true' }, body,
+  }), env, ctx);
+  assert.equal(r.status, 201, 'ZP-02..04/06 do not block uploads: ' + ext);
+}
+
 // 2. Pre-approved bypass + audit receipt + session grant cache + retry dedup on CAS PUT
 {
   const env = mkEnv();
