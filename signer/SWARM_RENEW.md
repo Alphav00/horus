@@ -27,6 +27,8 @@ systemctl daemon-reload && systemctl enable --now horus-swarm-renew.timer
 journalctl -u horus-swarm-renew -n 20                               # expect SWARM_RENEWED seq 3 on the first tick
 ```
 
+The service runs hardened (same set as `horus-signer.service`, plus `/run/lock` for the flock). To pick up a changed unit: copy it to `/etc/systemd/system/`, `systemctl daemon-reload`, and the next tick uses it.
+
 **Rollback:** `systemctl disable --now horus-swarm-renew.timer`. Nothing is deleted. The last record expires within 3600 s and readers see STALE.
 
 **Check (SW-3, a different agent):** read `_swarm` with DoH. Confirm AD is true, the signature verifies against SWARM.pub, `now < exp`, and `_horus seq - beacon <= 3`.
