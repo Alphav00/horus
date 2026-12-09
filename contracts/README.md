@@ -40,7 +40,45 @@ and its tests pin this hash, so change both together.
 ```
 python3 -m pip install "jsonschema==4.26.0"
 python3 contracts/check.py --self-test          # every examples/valid passes, every examples/invalid fails
-python3 contracts/check.py answers.json ...     # exit 0 only if every file is valid
+python3 contracts/check.py a.json b.json       # exit 0 only if every file is valid
 ```
 
 `examples/invalid/` holds one file per rule; each breaks that one rule.
+
+## Zero-placeholder gate (ZP-01..06)
+
+`zp-rules.json` is the one rule table for the gate. The Worker (`worker/src/zp.js`, bundled by
+esbuild), the signer (`signer/horus_signer.py`, before it signs a chart) and `check.py` all read
+it, so they cannot drift. The rules map `.boot/standards.md` section 2 (Chi, 2026-12-09):
+
+| Rule | Rejects |
+|---|---|
+| ZP-01 | Placeholder and template markers: brace names, double-brace and dollar-brace templates, insert, to-do and to-be-decided tags, the bare to-be-decided and fix-me markers, and to-do comments (exact patterns in zp-rules.json) |
+| ZP-02 | Ellipsis stubs (three dots or U+2026), except spread syntax and UI hints that start with Paste, Enter, Search, Filter or Loading |
+| ZP-03 | Empty or no-op handlers: empty inline handlers, inline handlers that only return false, function bodies that are empty or only return or log |
+| ZP-04 | Hardcoded KPIs (total_nodes, failing_nodes, max_heartbeats or boundary_leaks elements holding a digit) and static table body rows |
+| ZP-05 | U+FEFF byte order mark anywhere (`utf8_bom_count`) |
+| ZP-06 | HTML entities, named or numeric (`html_entity_count`) |
+
+Scope (Chi, 2026-12-09): Worker uploads and approvals enforce only the table's `upload_rules`,
+ZP-01 and ZP-05. The signer, before it signs a chart, and `check.py` enforce all six.
+
+Each evaluator returns `zp_checks` in the shape of gate-zp-macro. A missing or malformed table
+fails closed. `zp-fixtures/fail/` holds files that each fail exactly the rule they are named
+after; `zp-fixtures/pass/` holds files that pass every rule. The rule table, its tests and the
+fixtures contain the markers on purpose and are not themselves scanned.
+
+```
+python3 -m unittest contracts/test_zp.py      # fixtures, Python side
+node tests/zp.mjs                             # fixtures, Worker side, and JS/Python parity
+```
+
+Deploy note: `signer/zp.py` and `signer/zp-rules.json` are byte copies of the files here
+(`test_signer_copy_is_byte_identical` keeps them equal; change both together), so copying
+`signer/*` to `/opt/bld-golden/horus/signer/` deploys the gate with the signer. The signer loads
+the gate only when it signs a chart: if the files are missing it refuses to sign that chart, and
+the `_swarm` renewer, which imports the signer module, still starts.
+
+Every repeat in the table is bounded and whitespace is the ASCII class only, so the gate stays
+linear on large uploads and the Worker (JavaScript) and the signer (Python) give the same verdict.
+`test_rules_have_no_unbounded_repeats_or_unicode_whitespace` enforces both.

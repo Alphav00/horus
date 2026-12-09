@@ -123,15 +123,16 @@ if (m) {
     const isText = kind === "manifests" || (ext && ext !== ".zip");
     let decoded = "";
     if (isText) {
-      try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(body); }
+      try { decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(body); }
       catch { return new Response("invalid utf-8", { status: 422, headers: SAFE }); }
-      if (kind === "manifests") {
-        try { JSON.parse(decoded); }
-        catch { return new Response("manifest not JSON", { status: 422, headers: SAFE }); }
-      }
+      // ZP runs before JSON.parse so a BOM-prefixed manifest is reported as ZP-05.
       const ph = findPlaceholder(decoded);
       if (!ph.ok) {
         return json(JSON.stringify({ error: "placeholder_detected", gate: ph.gate, match: ph.match }), 422, SAFE);
+      }
+      if (kind === "manifests") {
+        try { JSON.parse(decoded); }
+        catch { return new Response("manifest not JSON", { status: 422, headers: SAFE }); }
       }
     }
     const flags = checkPreapproved(req);

@@ -51,7 +51,6 @@ VERIFY_WAIT_S = 10
 MAX_SIGHTING_KEYS = 200
 
 FIELD = re.compile(r"^[A-Za-z0-9_/-]+$")
-PLACEHOLDER = re.compile(rb"\{[A-Z][A-Z0-9_]*[:}]|<(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9_-]*>|\[(?:INSERT|TODO|TBD|PLACEHOLDER)[A-Z0-9 _-]*\]|\b(?:TBD|FIXME|PLACEHOLDER_TOKEN)\b")
 
 NEW_STATE = {
     "seq": 0, "action_seq": 0, "exp": 0, "h": "",
@@ -107,8 +106,10 @@ def build_chart(template, st, client_protocol):
     if st["range"] not in chart["chart"]["range_scopes"]:
         raise PublishError("range is not in chart.range_scopes")
     raw = json.dumps(chart, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if PLACEHOLDER.search(raw):
-        raise PublishError("chart still contains a placeholder; refusing to sign")
+    zp = load_zp()
+    hit = zp.first_violation(raw.decode("utf-8"))
+    if hit:
+        raise PublishError(f"chart fails {hit[0]} ({hit[1]!r}); refusing to sign")
     return raw
 
 
@@ -345,6 +346,18 @@ class Http:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, b""
+
+
+def load_zp():
+    """ZP-01..06 from signer/zp.py + signer/zp-rules.json, byte copies of contracts/ (a test keeps
+    them equal), so deploying signer/* is enough. Loaded only when a chart is signed: the _swarm
+    renewer imports this module and must not depend on it. Missing or broken: refuse to sign."""
+    try:
+        import zp
+        zp.load_rules()
+    except Exception as exc:
+        raise PublishError(f"ZP gate unavailable ({type(exc).__name__}: {exc}); refusing to sign") from exc
+    return zp
 
 
 def load_secrets(names):
