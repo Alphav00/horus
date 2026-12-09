@@ -1,0 +1,10 @@
+[Unit]
+Description=Horus _swarm renewal tick (SW-2 / G4-min, spec v0.7 section 0.3)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Live writes: --preapproved is Chi's go for SW-2. Remove it to make every tick fail closed.
+ExecStart=/usr/bin/python3 /opt/bld-golden/horus/signer/swarm_renew.py --non-interactive --preapproved
+TimeoutStartSec=60
