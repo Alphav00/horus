@@ -152,6 +152,8 @@ def verify_any(pubkeys, signature, message):
 
 
 def verify_txt(txt, pubkeys):
+    """Signature check only. Not a reader check: it ignores exp and beacon lag.
+    To decide whether _swarm may be acted on, use swarm_read.read_swarm (spec v0.7 s0.2)."""
     body, sep, sig = txt.rpartition("; sig=")
     return bool(sep) and verify_any(pubkeys, b64u_decode(sig), body.encode("ascii"))
 
