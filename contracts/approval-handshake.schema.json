@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.pathofphi.com/contracts/approval-handshake.schema.json",
+  "title": "HorusApprovalHandshake",
+  "description": "Contract for Horus Lighthouse <-> HexCore approval handshake requests and signed device decisions. Strict: closed objects, trimmed non-empty strings, state-bound signed decisions.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "repo",
+    "pr_number",
+    "sha256_12",
+    "requester_seat",
+    "summary",
+    "ttl_sec",
+    "state",
+    "created_at",
+    "expires_at",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^hsk_[0-9a-f]{12,24}$"
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+    },
+    "pr_number": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9999999
+    },
+    "sha256_12": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "requester_seat": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "ttl_sec": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400
+    },
+    "state": {
+      "type": "string",
+      "enum": ["PENDING", "APPROVED", "DENIED", "EXPIRED"]
+    },
+    "created_at": {
+      "type": "integer",
+      "minimum": 1700000000
+    },
+    "expires_at": {
+      "type": "integer",
+      "minimum": 1700000000
+    },
+    "updated_at": {
+      "type": "integer",
+      "minimum": 1700000000
+    },
+    "decision": {
+      "$ref": "#/$defs/signedDecision"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": { "enum": ["APPROVED", "DENIED"] }
+        }
+      },
+      "then": {
+        "required": ["decision"]
+      },
+      "else": {
+        "not": {
+          "required": ["decision"]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "signedDecision": {
+      "type": "object",
+      "required": ["decision", "auth_mode", "device_id", "ts", "receipt_id"],
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": ["APPROVED", "DENIED"]
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": ["ed25519", "bearer_token"]
+        },
+        "device_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "ts": {
+          "type": "integer",
+          "minimum": 1700000000
+        },
+        "sig": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{86}$"
+        },
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^rcpt_[0-9a-f]{12}$"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "auth_mode": { "const": "ed25519" }
+            }
+          },
+          "then": {
+            "required": ["sig"]
+          }
+        }
+      ]
+    }
+  }
+}

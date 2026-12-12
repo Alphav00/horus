@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "hsk_a1b2c3d4e5f6",
+  "repo": "Alphav00/horus",
+  "pr_number": 10,
+  "sha256_12": "0123456789ab",
+  "requester_seat": "builder",
+  "summary": "Pending cannot carry a decision",
+  "ttl_sec": 900,
+  "state": "PENDING",
+  "created_at": 1797040000,
+  "expires_at": 1797040900,
+  "updated_at": 1797040000,
+  "decision": {
+    "decision": "APPROVED",
+    "device_id": "chi-pixel10",
+    "ts": 1797040120,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "receipt_id": "rcpt_001122334455",
+    "auth_mode": "ed25519"
+  }
+}

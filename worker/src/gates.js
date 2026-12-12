@@ -1,6 +1,7 @@
 // Horus Gate Hardening: pre-approved bypass + audit receipts, decoupled async approval wait state,
 // session-scoped grant cache, retry deduplication, and zero-placeholder / KV persistence alignment.
 import { findZpViolation, ZP_UPLOAD_RULES } from "./zp.js";
+import { handleHandshake, isHandshakePayload } from "./approval_handshake.js";
 
 const SAFE_HEADERS = {
   "content-security-policy": "sandbox; default-src 'none'",
@@ -161,6 +162,9 @@ export async function handleApprovals(req, env, now, tokenOkFn) {
       body = await req.json();
     } catch {
       return jsonRes({ error: "bad_json" }, 400);
+    }
+    if (isHandshakePayload(body)) {
+      return handleHandshake(req, env, now, tokenOkFn, body);
     }
     const action = typeof body?.action === "string" ? body.action.trim() : "";
     const target = typeof body?.target === "string" ? body.target.trim() : "";
