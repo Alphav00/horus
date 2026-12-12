@@ -16,6 +16,7 @@ import {
   wantsAsync,
 } from "./gates.js";
 import { handleGateEvaluate } from "./envelope.js";
+import { handleHandshake } from "./approval_handshake.js";
 import { handleBlok, BLOK_FILES } from "./blok.js";
 import { STUDIO_HTML } from "./studio.js";
 // Worker `horus`: Layers 2 and 3 of the Horus Lattice Beacon.
@@ -78,6 +79,14 @@ async function tokenOk(req, env) {
 const busy = () => new Response("storage busy", { status: 503, headers: { "retry-after": "3600", ...SAFE } });
 
 const reqPath = new URL(req.url).pathname;
+if (
+  reqPath === "/v1/approvals/pending" ||
+  reqPath === "/v1/approvals/handshake" ||
+  /^\/v1\/approvals\/hsk_[0-9a-f]{12,24}(\/decide)?$/.test(reqPath)
+) {
+  const res = await handleHandshake(req, env, Math.floor(Date.now() / 1000), tokenOk);
+  if (res) return res;
+}
 if (reqPath === "/v1/approvals" || reqPath.startsWith("/v1/approvals/")) {
   return handleApprovals(req, env, Math.floor(Date.now() / 1000), tokenOk);
 }
