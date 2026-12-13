@@ -383,6 +383,106 @@ class HorusctlTest(unittest.TestCase):
         self.assertIn("28", err)
         self.assertEqual(self.server.records, [])
 
+    # --- drill ------------------------------------------------------------
+
+    def test_drill_good_pass(self):
+        path = self.cred_file()
+        self.route("/converge/mint", obj=self.mint_body())
+        self.route("/converge", obj={
+            "status": "converged", "guest": "alice", "seq": 1386,
+            "light": "GpFl3W", "seconds_left": 91,
+        })
+        code, out, err = self.run_cli("drill", "alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 0, err)
+        self.assertIn("drill ok", out)
+        self.assertIn("mint 200", out)
+        self.assertIn("verify 200", out)
+        self.assertIn("91", out)
+        self.assertEqual(
+            [record["path"] for record in self.server.records],
+            ["/converge/mint", "/converge"],
+        )
+        verify = self.server.records[1]
+        self.assertIn("g=alice", verify["query"])
+        self.assertIn(f"t={TOKEN}", verify["query"])
+        self.assertIsNone(header(verify, "CF-Access-Client-Secret"))
+        line = json.loads(self.audit.read_text().splitlines()[-1])
+        self.assertEqual(line["action"], "drill")
+        self.assertTrue(line["ok"])
+        self.assertEqual(line["stage"], "verify")
+        self.assertEqual(line["seq"], 1386)
+
+    def test_drill_does_not_print_or_audit_the_pass(self):
+        path = self.cred_file()
+        self.route("/converge/mint", obj=self.mint_body())
+        self.route("/converge", obj={
+            "status": "converged", "guest": "alice", "seq": 1386, "light": "GpFl3W",
+        })
+        code, out, err = self.run_cli("drill", "alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 0, err)
+        log = self.audit.read_text()
+        self.assertNotIn(TOKEN, out + err + log)
+        self.assertNotIn(SECRET, out + err + log)
+
+    def test_drill_json_is_token_free(self):
+        path = self.cred_file()
+        self.route("/converge/mint", obj=self.mint_body())
+        self.route("/converge", obj={
+            "status": "converged", "guest": "alice", "seq": 1386, "light": "GpFl3W",
+        })
+        code, out, err = self.run_cli("drill", "alice", "--token-file", path, "--json", *self.common())
+        self.assertEqual(code, 0, err)
+        obj = json.loads(out)
+        self.assertEqual(obj["verify_status"], 200)
+        self.assertEqual(obj["guest"], "alice")
+        self.assertNotIn("token", obj)
+
+    def test_drill_stale_pass_fails_loudly(self):
+        path = self.cred_file()
+        self.route("/converge/mint", obj=self.mint_body())
+        self.route("/converge", status=410, obj={"error": "gone"})
+        code, _, err = self.run_cli("drill", "alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 4)
+        self.assertIn("stale", err)
+        self.assertIn("mint worked", err)
+        self.assertEqual(len(self.server.records), 2)
+        line = json.loads(self.audit.read_text().splitlines()[-1])
+        self.assertEqual(line["action"], "drill")
+        self.assertFalse(line["ok"])
+        self.assertEqual(line["stage"], "verify")
+        self.assertEqual(line["status"], 410)
+
+    def test_drill_mint_rejected_stops_before_verify(self):
+        path = self.cred_file()
+        self.route("/converge/mint", status=302, headers={
+            "Location": "https://phi-agents.cloudflareaccess.com/cdn-cgi/access/login/x",
+        })
+        code, _, err = self.run_cli("drill", "alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 2)
+        self.assertIn("did not accept", err)
+        self.assertEqual(len(self.server.records), 1)
+        self.assertEqual(self.server.records[0]["path"], "/converge/mint")
+        line = json.loads(self.audit.read_text().splitlines()[-1])
+        self.assertFalse(line["ok"])
+        self.assertEqual(line["stage"], "mint")
+        self.assertEqual(line["status"], 302)
+
+    def test_drill_verify_error_is_reported(self):
+        path = self.cred_file()
+        self.route("/converge/mint", obj=self.mint_body())
+        self.route("/converge", status=500, body=b"boom")
+        code, _, err = self.run_cli("drill", "alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 4)
+        self.assertIn("500", err)
+        self.assertIn("mint worked", err)
+
+    def test_drill_bad_guest_is_refused_locally(self):
+        path = self.cred_file()
+        code, _, err = self.run_cli("drill", "../alice", "--token-file", path, *self.common())
+        self.assertEqual(code, 1)
+        self.assertIn("guest", err)
+        self.assertEqual(self.server.records, [])
+
     # --- get --------------------------------------------------------------
 
     def test_get_local_with_allow_http(self):
