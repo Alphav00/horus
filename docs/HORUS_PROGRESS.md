@@ -7,17 +7,17 @@ relationship contract is unconfigured. This file records only the two explicit
 directives: track Horus progress here, and forward external lighthouse work to
 `Gemini@Google.com` from Gmail.
 
-Last checked: `2026-12-13T12:59:52Z`.
+Last checked: `2026-12-13T13:50:35Z`.
 
 ## Live Horus
 
 | Item | State |
 |---|---|
-| Chart sequence | `1384` |
-| Expiry | `2026-12-13T13:48:00Z` (raw `1797169680`) |
+| Chart sequence | `1386` |
+| Expiry | `2026-12-13T14:49:08Z` (raw `1797173348`) |
 | Light | `GpFl3W` |
 | Chart signature | Verified under K1; K2 failed as expected |
-| Chart bytes sha256 | `a622a41210bf4309a603e64b60301695d76bd85588ae242effdc938ed8ac7e6f` |
+| Chart bytes sha256 | `88e9524a6390dcb8dcfe3aa973935a21c1ccf52fb62a1859e639e4289a0edacd` |
 | `skills` node | `https://horus.pathofphi.com/skills.json`; status 200; `application/json`; no `sha256` |
 | `library` node sha256 | `134f64141478aba70a830f513753f97dc643bc223cb36d7b2aa498567e4e78e4` |
 | Live `/skills.json` | 1 entry: `master-blok-generator` |
@@ -86,3 +86,6 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
 - `2026-12-13`: Moved from `lattice-edge/docs` to `Alphav00/horus` on branch
   `docs/horus-progress`. One-file PR: https://github.com/Alphav00/horus/pull/12.
   Review dispatch sent to `Gemini@Google.com` as message `1a26f8688f710985`.
+- `2026-12-13T13:50:35Z`: Snapshot refreshed: chart seq 1386, expiry
+  `2026-12-13T14:49:08Z`, K1 verified, K2 failed as expected. Live index still
+  has one entry: `master-blok-generator`.
