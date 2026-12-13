@@ -13,6 +13,7 @@ Private mirror. No keys, tokens or secrets (scanned before push). Deploys still 
 | contracts/zp-rules.json, contracts/zp.py, worker/src/zp.js | Shared zero-placeholder gate ZP-01..06 for Worker, signer and checker; see contracts/README.md. Not deployed yet | written here, 2026-12-09 |
 | contracts/* | SilasVanceAnswerSet JSON Schema (strict), examples and `check.py`; see contracts/README.md. Not served by the Worker yet | written here, 2026-11-30 |
 | contracts/skill-manifest.schema.json, contracts/check_skill_manifest.py | HorusSkillManifest contract (strict), checker and fixtures; see contracts/README.md. Not served by the Worker yet | written here, 2026-12-13 |
+| dead-drop/ | Hades dead drop: `drop.py send/read` for per-agent Discord `#drop-<agent>` mailboxes, sha256 envelope check, secrets from env only; see dead-drop/drop-README.md. 46 offline tests. Not live yet | written here, 2026-12-13 |
 | skills/governed-agent-graphs/ | Source for the governed-agent-graphs skill: SKILL.md, graph contract, sources. Not bundled or served yet | written here, 2026-12-13 |
 
 Known drift: live code was produced by patching bundles in /opt/bld-golden/horus-src/, not from worker/src. See open issue in the first analysis.
