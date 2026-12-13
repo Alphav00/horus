@@ -1,0 +1,4 @@
+cryptography>=42,<47
+pydantic>=2.14,<3
+pytest>=8,<9
+pyyaml>=6,<7

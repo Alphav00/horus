@@ -1,4 +1,4 @@
-"""Runs the criterion 8 checker on the skill's real contract, and on broken copies."""
+"""Runs the criterion-8 checker on the skill's real contract, and on broken copies."""
 import os, shutil, subprocess, sys, tempfile, unittest
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +20,6 @@ class ContractTest(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         os.mkdir(os.path.join(tmp, "references"))
-        shutil.copy(os.path.join(SKILL, "references", "evolution.yaml"), os.path.join(tmp, "references"))
         text = open(CONTRACT, encoding="utf-8").read()
         self.assertIn(old, text)
         path = os.path.join(tmp, "references", "graph-contract.yaml")
@@ -33,22 +32,49 @@ class ContractTest(unittest.TestCase):
         self.assertIn("unset", self.broken("  max_depth: 1", "  max_depth: unset"))
 
     def test_missing_activation_fails(self):
-        self.assertIn("activation", self.broken('    activation: "a release is published"\n', ""))
+        self.assertIn(
+            "activation",
+            self.broken('    activation: "a release is published"\n', ""),
+        )
 
     def test_string_version_fails(self):
-        self.assertIn("integer", self.broken("design_version: 4", 'design_version: "4"'))
+        self.assertIn(
+            "integer",
+            self.broken(
+                "bounds_version: { type: integer, minimum: 1 }",
+                "bounds_version: { type: string, minimum: 1 }",
+            ),
+        )
 
     def test_excluded_schema_in_governance_fails(self):
-        self.assertIn("excluded", self.broken("frozen_rules:\n", "frozen_rules:\n  golden_ratio:\n    value: 1\n    visible_to: [skill_install]\n    mutable_by: [horus_release_owner]\n"))
+        self.assertIn(
+            "excluded",
+            self.broken(
+                "frozen_rules:\n",
+                "frozen_rules:\n  golden_ratio:\n    value: 1\n    visible_to: [skill_install]\n    mutable_by: [horus_release_owner]\n",
+            ),
+        )
 
     def test_duplicate_key_fails(self):
-        self.assertIn("duplicate", self.broken("  max_depth: 1\n", "  max_depth: 1\n  max_depth: 2\n"))
+        self.assertIn(
+            "duplicate",
+            self.broken("  max_depth: 1\n", "  max_depth: 1\n  max_depth: 2\n"),
+        )
 
     def test_grounding_path_typo_fails(self):
-        self.assertIn("required_grounding_path", self.broken("required_grounding_path: [publisher_sha256_pin,", "required_grounding_path: [publisher_sha_pin,"))
+        self.assertIn(
+            "required_grounding_path",
+            self.broken(
+                "required_grounding_path: [publisher_sha256_pin,",
+                "required_grounding_path: [publisher_sha_pin,",
+            ),
+        )
 
     def test_unknown_edge_endpoint_fails(self):
-        self.assertIn("not a loop or anchor", self.broken("    from: core_test_suite", "    from: nowhere"))
+        self.assertIn(
+            "not a loop or anchor",
+            self.broken("    from: core_test_suite", "    from: nowhere"),
+        )
 
 
 if __name__ == "__main__":
