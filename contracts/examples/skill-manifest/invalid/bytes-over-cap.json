@@ -1,0 +1,18 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "generated": "2026-12-13T12:00:00Z",
+  "skill": "governed-agent-graphs",
+  "version": "0.1",
+  "zip": {
+    "bytes": 8,
+    "file": "governed-agent-graphs.zip",
+    "sha256": "1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc"
+  },
+  "files": [
+    {
+      "path": "pkg/a.txt",
+      "bytes": 8388609,
+      "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8"
+    }
+  ]
+}

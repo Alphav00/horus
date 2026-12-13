@@ -1,0 +1,82 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 3625,
+      "path": "master-blok-generator/INSTALL.md",
+      "sha256": "8b2d35c126d2226d5e1e7f010e268abdb1ce070bc343c612e568e6dc2467d1f5"
+    },
+    {
+      "bytes": 6383,
+      "path": "master-blok-generator/SKILL.md",
+      "sha256": "d8270e374c6cc81c91a757e47095fecf1b038b1a000b90950f2f64cbfef41e88"
+    },
+    {
+      "bytes": 4192,
+      "path": "master-blok-generator/assets/01-master-blok-generator.blok.xml",
+      "sha256": "5cd8e5cd5e67e6d1c4ce011a0322699bfc0f8c8f3151e324b616c7ac626ee897"
+    },
+    {
+      "bytes": 2421,
+      "path": "master-blok-generator/assets/blok_prompt.v1.schema.json",
+      "sha256": "3b58841ca43539d62e2d9f2a44f6c67e9f486d199c58262155b98859f331e75d"
+    },
+    {
+      "bytes": 2588,
+      "path": "master-blok-generator/assets/generator-lock.json",
+      "sha256": "8f590eff8aeee1952ddcd8645ad9143898219a9ba5a42e87b62caea5073e40c5"
+    },
+    {
+      "bytes": 5920,
+      "path": "master-blok-generator/assets/project.schema.json",
+      "sha256": "f5d1c501c8e57d40fd953ac326a5ea54028aa5ce9ef92bfbf8ece082283f97e2"
+    },
+    {
+      "bytes": 5532,
+      "path": "master-blok-generator/assets/source-master-prompt-generator.txt",
+      "sha256": "dd152435304542f90b22cbbf500ce4e5960f3e9344020229de072b335851d9f4"
+    },
+    {
+      "bytes": 4281,
+      "path": "master-blok-generator/references/blok-format.md",
+      "sha256": "03a5e5cd335e986f9374f6d038e6f6ee097b9faf9350091603cf22131559e303"
+    },
+    {
+      "bytes": 75,
+      "path": "master-blok-generator/scripts/blok/__init__.py",
+      "sha256": "82e9168321f527fe351b470ecab85bf2904121c1eeb09c7ef1bbab6a3fc4e347"
+    },
+    {
+      "bytes": 4523,
+      "path": "master-blok-generator/scripts/blok/compiler.py",
+      "sha256": "94bedbb39c144a2a4190e6db59b764e02f4b62dcad2adb332cf83a6e04b6ef37"
+    },
+    {
+      "bytes": 16484,
+      "path": "master-blok-generator/scripts/blok/grammar.py",
+      "sha256": "e7392fde6be99f5513607edf16719dd22a4074e7dc3196d82f7f76b66cad11e6"
+    },
+    {
+      "bytes": 3881,
+      "path": "master-blok-generator/scripts/test_validate.py",
+      "sha256": "1ed5423ba0b30a56a64348da99006cf3b2381c73844c18b5a43fb50bc3bb275d"
+    },
+    {
+      "bytes": 17478,
+      "path": "master-blok-generator/scripts/validate.py",
+      "sha256": "dab072b0a06cdd128367a7d7a9495c893961f9e57c2cd71b4b9a6b16a9774f3c"
+    }
+  ],
+  "generated": "2026-11-25T17:47:41Z",
+  "skill": "master-blok-generator",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "4/4 OK"
+  },
+  "version": "0.2",
+  "zip": {
+    "bytes": 30525,
+    "file": "master-blok-generator.zip",
+    "sha256": "1bbef73e7b305d7900c6f93f6818404451b3defccee25a07800b8d0fc9846e62"
+  }
+}
