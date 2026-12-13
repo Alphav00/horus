@@ -191,6 +191,9 @@ Not run. No verdict record.
   With a service token, `python3 tools/horusctl/horusctl.py get
   https://mcp.pathofphi.com/cerberus --out cerberus.html` saves the panel to a
   0600 file. See `tools/horusctl/README.md`.
+- A path check before the run: `python3 tools/horusctl/horusctl.py drill
+  <guest> --token-file ~/.config/horusctl/access.env`. It mints a pass and
+  verifies it. `drill ok` means Access, the Worker and the pass all work.
 - The target policy or agent name.
 - The review payload:
   - five skill names

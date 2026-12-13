@@ -9,6 +9,7 @@ when SSO is down or from a machine with no browser. It can:
   doctor   check the token, and test it against Access with a HEAD request
   mint     mint a 120 s convergence pass for a guest through /converge/mint
   verify   check a convergence pass through /converge
+  drill    mint a pass and verify it in one step, to prove the path works
   get      fetch an Access-protected URL (for example the Cerberus panel)
 
 Security rules:
@@ -67,6 +68,10 @@ PASS_RE = re.compile(r"^[a-p]{28}$")
 class HorusError(Exception):
     code = UPSTREAM
 
+    def __init__(self, message: str, *, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 class UsageError(HorusError):
     code = USAGE
@@ -82,6 +87,10 @@ class NetworkError(HorusError):
 
 class UpstreamError(HorusError):
     code = UPSTREAM
+
+
+class StalePass(UpstreamError):
+    """The pass is not valid now: too old, used, or unknown to the Worker."""
 
 
 class Credentials:
@@ -296,16 +305,21 @@ def check_auth(resp: Response) -> None:
     if resp.status in (401, 403):
         raise AuthError(
             f"Access rejected the token (HTTP {resp.status}). Check the Service Auth "
-            "policy, the token duration and that the token is enabled."
+            "policy, the token duration and that the token is enabled.",
+            status=resp.status,
         )
     if 300 <= resp.status < 400:
         location = resp.headers.get("location", "")
         if "cloudflareaccess.com" in location:
             raise AuthError(
                 "Access did not accept the token (redirect to the login page). "
-                "Check the Service Auth policy and the token; the Worker was not reached."
+                "Check the Service Auth policy and the token; the Worker was not reached.",
+                status=resp.status,
             )
-        raise UpstreamError(f"refusing redirect to {urlsplit(location).hostname or 'an unknown host'}")
+        raise UpstreamError(
+            f"refusing redirect to {urlsplit(location).hostname or 'an unknown host'}",
+            status=resp.status,
+        )
 
 
 def json_or_status(resp: Response) -> tuple[dict | None, str]:
@@ -316,6 +330,53 @@ def json_or_status(resp: Response) -> tuple[dict | None, str]:
     except (ValueError, UnicodeDecodeError):
         pass
     return None, ""
+
+
+def mint_pass(guest: str, creds: Credentials, args) -> dict:
+    """Mint one pass through Access. Return the checked answer. Raise on failure."""
+    parts = parse_target(
+        base_url(args) + "/converge/mint?g=" + quote(guest, safe=""),
+        allow_http=args.allow_http,
+        allow_hosts=args.allow_host,
+    )
+    resp = http_request("GET", parts, creds, timeout=args.timeout, limit=MAX_JSON)
+    if resp.status != 200:
+        check_auth(resp)
+        _, reason = json_or_status(resp)
+        raise UpstreamError(
+            f"mint answered HTTP {resp.status}" + (f" ({reason})" if reason else ""),
+            status=resp.status,
+        )
+    mint = parse_json(resp)
+    token, seq, light = mint.get("token"), mint.get("seq"), mint.get("light")
+    not_after = mint.get("not_after")
+    if not isinstance(token, str) or not PASS_RE.fullmatch(token):
+        raise UpstreamError("mint answer has no valid token", status=resp.status)
+    if isinstance(seq, bool) or not isinstance(seq, int) or not isinstance(light, str):
+        raise UpstreamError("mint answer has no seq or light", status=resp.status)
+    if isinstance(not_after, bool) or not isinstance(not_after, int):
+        raise UpstreamError("mint answer has no not_after", status=resp.status)
+    if mint.get("guest") != guest:
+        raise UpstreamError("mint answer names a different guest", status=resp.status)
+    return mint
+
+
+def converge_pass(guest: str, token: str, args) -> dict:
+    """Check one pass through the public /converge route. Return the answer."""
+    parts = parse_target(
+        base_url(args) + "/converge?g=" + quote(guest, safe="") + "&t=" + quote(token, safe=""),
+        allow_http=args.allow_http,
+        allow_hosts=args.allow_host,
+    )
+    resp = http_request("GET", parts, None, timeout=args.timeout, limit=MAX_JSON)
+    if resp.status == 410:
+        raise StalePass("pass is stale or invalid (HTTP 410); mint a new one", status=resp.status)
+    if resp.status != 200:
+        raise UpstreamError(f"verify answered HTTP {resp.status}", status=resp.status)
+    obj = parse_json(resp)
+    if obj.get("status") != "converged":
+        raise UpstreamError("verify did not converge", status=resp.status)
+    return obj
 
 
 def audit(path: str | None, record: dict) -> None:
@@ -434,33 +495,17 @@ def cmd_mint(args) -> int:
     if not GUEST_RE.fullmatch(guest):
         raise UsageError("guest must match [a-z0-9_-]{1,32}")
     creds, _ = load_credentials(args.token_file)
-    parts = parse_target(
-        base_url(args) + "/converge/mint?g=" + quote(guest, safe=""),
-        allow_http=args.allow_http,
-        allow_hosts=args.allow_host,
-    )
     started = time.monotonic()
-    resp = http_request("GET", parts, creds, timeout=args.timeout, limit=MAX_JSON)
-    if resp.status != 200:
+    try:
+        mint = mint_pass(guest, creds, args)
+    except HorusError as exc:
         audit(audit_path(args), {
             "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "mint",
-            "target": guest, "ok": False, "status": resp.status,
+            "target": guest, "ok": False, "status": exc.status,
             "duration_ms": int((time.monotonic() - started) * 1000),
         })
-        check_auth(resp)
-        obj, reason = json_or_status(resp)
-        raise UpstreamError(f"mint answered HTTP {resp.status}" + (f" ({reason})" if reason else ""))
-    mint = parse_json(resp)
-    token, seq, light = mint.get("token"), mint.get("seq"), mint.get("light")
-    not_after = mint.get("not_after")
-    if not isinstance(token, str) or not PASS_RE.fullmatch(token):
-        raise UpstreamError("mint answer has no valid token")
-    if isinstance(seq, bool) or not isinstance(seq, int) or not isinstance(light, str):
-        raise UpstreamError("mint answer has no seq or light")
-    if isinstance(not_after, bool) or not isinstance(not_after, int):
-        raise UpstreamError("mint answer has no not_after")
-    if mint.get("guest") != guest:
-        raise UpstreamError("mint answer names a different guest")
+        raise
+    seq, light, token, not_after = mint["seq"], mint["light"], mint["token"], mint["not_after"]
     out = {key: mint[key] for key in ("guest", "seq", "light", "iat", "not_after", "token", "url", "braille") if key in mint}
     text = f"guest {guest}  seq {seq}  light {light}  valid for {max(0, not_after - int(time.time()))} s\n"
     text += f"token {token}\nurl {mint.get('url', '')}"
@@ -469,7 +514,7 @@ def cmd_mint(args) -> int:
     emit(args, out, text.rstrip())
     audit(audit_path(args), {
         "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "mint",
-        "target": guest, "ok": True, "status": resp.status, "seq": seq, "light": light,
+        "target": guest, "ok": True, "status": 200, "seq": seq, "light": light,
         "duration_ms": int((time.monotonic() - started) * 1000),
     })
     return OK
@@ -481,33 +526,67 @@ def cmd_verify(args) -> int:
         raise UsageError("guest must match [a-z0-9_-]{1,32}")
     if not PASS_RE.fullmatch(token):
         raise UsageError("pass must be 28 characters from a to p")
-    parts = parse_target(
-        base_url(args) + "/converge?g=" + quote(guest, safe="") + "&t=" + quote(token, safe=""),
-        allow_http=args.allow_http,
-        allow_hosts=args.allow_host,
-    )
     started = time.monotonic()
-    resp = http_request("GET", parts, None, timeout=args.timeout, limit=MAX_JSON)
-    if resp.status == 410:
+    try:
+        obj = converge_pass(guest, token, args)
+    except HorusError as exc:
         audit(audit_path(args), {
             "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "verify",
-            "target": guest, "ok": False, "status": resp.status,
+            "target": guest, "ok": False, "status": exc.status,
             "duration_ms": int((time.monotonic() - started) * 1000),
         })
-        raise UpstreamError("pass is stale or invalid (HTTP 410); mint a new one")
-    if resp.status != 200:
-        raise UpstreamError(f"verify answered HTTP {resp.status}")
-    obj = parse_json(resp)
-    if obj.get("status") != "converged":
-        raise UpstreamError("verify did not converge")
+        raise
     text = f"converged  guest {obj.get('guest', guest)}  seq {obj.get('seq')}  light {obj.get('light')}"
     if "seconds_left" in obj:
         text += f"  seconds_left {obj['seconds_left']}"
     emit(args, obj, text)
     audit(audit_path(args), {
         "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "verify",
-        "target": guest, "ok": True, "status": resp.status, "seq": obj.get("seq"),
+        "target": guest, "ok": True, "status": 200, "seq": obj.get("seq"),
         "light": obj.get("light"), "duration_ms": int((time.monotonic() - started) * 1000),
+    })
+    return OK
+
+
+def cmd_drill(args) -> int:
+    """Mint a pass and verify it. One command, so a break-glass test is quick.
+
+    The pass is not printed and is not written to the audit log. Use `mint`
+    when you need the pass itself.
+    """
+    guest = args.guest
+    if not GUEST_RE.fullmatch(guest):
+        raise UsageError("guest must match [a-z0-9_-]{1,32}")
+    creds, _ = load_credentials(args.token_file)
+    started = time.monotonic()
+    seq = light = None
+    minted = False
+    try:
+        mint = mint_pass(guest, creds, args)
+        minted = True
+        seq, light = mint["seq"], mint["light"]
+        check = converge_pass(guest, mint["token"], args)
+    except HorusError as exc:
+        audit(audit_path(args), {
+            "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "drill",
+            "target": guest, "ok": False, "status": exc.status,
+            "stage": "verify" if minted else "mint", "seq": seq, "light": light,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+        })
+        if minted:
+            print("horusctl: drill: mint worked, but the pass did not verify", file=sys.stderr)
+        raise
+    left = check.get("seconds_left")
+    obj = {"guest": guest, "seq": seq, "light": light, "mint_status": 200, "verify_status": 200}
+    text = f"drill ok  guest {guest}  seq {seq}  light {light}  mint 200  verify 200"
+    if isinstance(left, int) and not isinstance(left, bool):
+        obj["seconds_left"] = left
+        text += f"  seconds_left {left}"
+    emit(args, obj, text)
+    audit(audit_path(args), {
+        "tool": f"horusctl/{VERSION}", "ts": int(time.time()), "action": "drill",
+        "target": guest, "ok": True, "status": 200, "stage": "verify", "seq": seq,
+        "light": light, "duration_ms": int((time.monotonic() - started) * 1000),
     })
     return OK
 
@@ -597,6 +676,11 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("token")
     verify.add_argument("--base-url", default=DEFAULT_BASE, help=f"beacon base (default {DEFAULT_BASE})")
     verify.set_defaults(func=cmd_verify)
+
+    drill = sub.add_parser("drill", parents=[common], help="mint a pass and verify it in one step")
+    drill.add_argument("guest")
+    drill.add_argument("--base-url", default=DEFAULT_BASE, help=f"beacon base (default {DEFAULT_BASE})")
+    drill.set_defaults(func=cmd_drill)
 
     get = sub.add_parser("get", parents=[common], help="fetch an Access-protected URL")
     get.add_argument("url")

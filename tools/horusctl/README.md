@@ -14,11 +14,16 @@ It is stdlib-only Python 3. No packages, no config file, no daemon.
 | `doctor` | Check the token file, then test the token with one `HEAD` through Access. |
 | `mint GUEST` | Mint a 120 s convergence pass through `/converge/mint`. |
 | `verify GUEST TOKEN` | Check a pass through `/converge`. |
+| `drill GUEST` | Mint a pass, then verify it. Proves the whole path in one command. |
 | `get URL` | Fetch an Access-protected page, for example the Cerberus panel. |
 
 `mint` is the control action. It asks the live Worker to issue a short pass for
 one guest. It does not change the chart, the light or DNS, and it does not sign
 anything.
+
+`drill` is the test. It mints a pass and verifies it at once, then prints
+`drill ok` with the mint and verify status. It does not print the pass and does
+not write the pass to the audit log. Use `mint` when you need the pass itself.
 
 A live check on 2026-12-13 found `/converge/mint` behind Access: without a
 token it answers 302 to the login page. With a service token that the app's
@@ -78,13 +83,17 @@ python3 tools/horusctl/horusctl.py mint alice --token-file ~/.config/horusctl/ac
 # Check that pass.
 python3 tools/horusctl/horusctl.py verify alice <28-character-pass>
 
+# Prove the whole path in one step. Prints "drill ok" and no pass.
+python3 tools/horusctl/horusctl.py drill alice --token-file ~/.config/horusctl/access.env
+
 # Fetch the Cerberus panel to a 0600 file. It does not follow the Access login.
 python3 tools/horusctl/horusctl.py get https://mcp.pathofphi.com/cerberus \
   --out ~/cerberus.html --token-file ~/.config/horusctl/access.env
 ```
 
-Add `--json` to `status`, `doctor`, `mint` or `verify` for one machine-readable
-object. `mint --braille` also prints the braille block.
+Add `--json` to `status`, `doctor`, `mint`, `verify` or `drill` for one
+machine-readable object. `drill --json` has no pass in it. `mint --braille`
+also prints the braille block.
 
 ## Security model
 
@@ -108,7 +117,8 @@ object. `mint --braille` also prints the braille block.
   `--force`. It refuses a symlink.
 - The audit log at `~/.local/state/horusctl/audit.jsonl` (or `--audit-log`)
   holds the action, target, status and time, never a credential and never a
-  pass token. Query strings are not written. The file is 0600.
+  pass token. Query strings are not written. The file is 0600. A `drill` line
+  also names the stage (`mint` or `verify`) when the drill fails.
 - Request failures name the host and the error type. They do not echo the
   headers.
 
@@ -142,6 +152,7 @@ The tool reduces exposure. It cannot give absolute confidentiality:
 python3 -m unittest discover -s tools/horusctl -p "test_*.py" -v
 ```
 
-The 36 tests use a local HTTP server and a fake token. They check header
+The 43 tests use a local HTTP server and a fake token. They check header
 delivery, no cookies, redirect refusal, host limits, file modes, redaction,
-the audit log and each exit path. They use no network and no real secret.
+the audit log and each exit path. They also run `drill` with a good pass and a
+stale one. They use no network and no real secret.
