@@ -1,0 +1,64 @@
+# Minimal design-graph contract for a governed multi-loop agent system.
+# Syntax is illustrative (as the source repository states). Define payload schemas separately,
+# and enforce anchor and frozen-rule immutability outside the optimizing agents' authority.
+
+graph: <name>/v1
+model: grounded-loop-graph
+
+root_objective:
+  owner: <human role>
+  statement: <what "better" means>
+  machine_revisable: false
+
+limits:
+  max_retries: <n>
+  max_depth: <n>
+  max_fan_out: <n>
+  max_tokens: <n>
+  timeout: <duration>
+
+anchors:                      # evidence the optimizers cannot manufacture
+  <anchor_id>:
+    source: <test runner | live telemetry | human observation>
+    writable_by: []           # required: nothing inside the optimizing graph
+
+frozen_rules:
+  <rule_id>:
+    value: <threshold or suite>
+    visible_to: [<loop_id>, ...]
+    mutable_by: [<human role>]
+
+loops:
+  <loop_id>:
+    controls: <quality or variable>
+    reference_owner: <loop_id | human role>
+    measures: [<metric>, ...]
+    actors: [<agent | tool | human>, ...]
+    actions: [<allowed action>, ...]
+    cadence: <per_attempt | per_run | per_candidate | per_release | every_n_runs_or_incident>
+    authority: [<what this loop may change>]
+    budget: { tokens: <n>, cost: <n>, wall_time: <duration> }
+    stop_when: <condition>
+    escalate_when: <condition>
+    independent_from: [<loop_id>, ...]   # required for watch/evaluate/audit loops
+
+edges:                        # an edge missing any of these fields is decoration, not a contract
+  - id: <edge_id>
+    from: <loop_id | anchor_id | rule_id>
+    to: <loop_id>
+    type: <feeds | watches | constrains | corrects | vetoes | arbitrates | owns_reference | grounds>
+    payload: <schema name>
+    activation: <condition>
+    authority_effect: <what the receiver may do differently>
+    acceptance: <rule the evidence must pass before the receiver acts>
+    on_failure: <retry | fallback | escalate | halt>
+
+topology_constraints:
+  every_reference_has_owner: true
+  optimizing_loops_cannot_write_anchors: true
+  frozen_rules_cannot_be_weakened_by: [<optimizing loop ids>]
+  bounded_cycles: true
+  required_grounding_path: [<anchor_id>, <audit_loop_id>, <evaluator_loop_id>]
+
+observability:
+  trace: [design_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost]
