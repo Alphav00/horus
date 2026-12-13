@@ -73,5 +73,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Check skills/LOCK.json
+      - name: Check skills/LOCK.json against skills/upstream
         run: python3 contracts/check_skill_drift.py
+      - name: Drift fixtures (faithful, stale, edited, added, missing)
+        run: python3 -m unittest contracts/test_skill_drift.py -v

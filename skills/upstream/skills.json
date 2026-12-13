@@ -1,0 +1,43 @@
+{
+  "kind": "horus-skills-index",
+  "note": "Unsigned convenience index. Verify each manifest by its sha256 path before use.",
+  "signed": false,
+  "skills": [
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/1bbef73e7b305d7900c6f93f6818404451b3defccee25a07800b8d0fc9846e62.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/756879db2cae6ca3c77057c70c10d65ba89968d817a46c94a1ff234686d74dc7",
+      "name": "master-blok-generator",
+      "version": "0.2"
+    },
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/665f23f04319ff1ae60e2c0676c08f31f8f0a1b2068ee18de41f7fe4523ee61f.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/2d9d92a8586fb437ad0772af1d35991e1c372fc170cd340240167b9c5b4b0011",
+      "name": "dns-stigmergy",
+      "version": "0.1.0"
+    },
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/1d1886a1273eb4dafa613676179d3e56e1866b8181f0be008845234934f7a331.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/f22d1509464e9f57f2887697d42d3aa72c7658cf00c55dbbc18ebe23b890159b",
+      "name": "agent-of-phi",
+      "version": "0.1.0"
+    },
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/cfb7c54663193c6511855d1ae46a878b9c310d6823b177f6dc51f31da3098691.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/0f3d7bc19bb1e4e78c6841c648ab2a24e0d4bfc5ab103e8417b15a518d3717e8",
+      "name": "golden-ratio-context",
+      "version": "0.1.0"
+    },
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/02e004d7bb9a6115a9aa9afbb1212882c3ae2fd5038d9b400e4765b8debdb128.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/9fea0aa311077219a3de277cc451ed4a27a88672954d34917981ed679c3715fa",
+      "name": "agent-ontology-graph",
+      "version": "0.1.0"
+    },
+    {
+      "bundle": "https://horus.pathofphi.com/v1/artifacts/0778a7c55b5757c749e68568efef3a1faa1e586a3f062c441cb317d8049b5417.zip",
+      "manifest": "https://horus.pathofphi.com/v1/manifests/c0c4326a4cf6172a87c6f23412db8acdecdfaad5e1717d0dcc33b19d0fea82a4",
+      "name": "deterministic-code-review",
+      "version": "0.1.0"
+    }
+  ]
+}

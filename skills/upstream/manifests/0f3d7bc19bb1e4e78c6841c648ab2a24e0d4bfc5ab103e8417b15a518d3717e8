@@ -1,0 +1,32 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 4568,
+      "path": "golden-ratio-context/SKILL.md",
+      "sha256": "4f896d5fe57e956432b3808ad9ede2587e135a92975027e03ec1a822d8e8c8f1"
+    },
+    {
+      "bytes": 7672,
+      "path": "golden-ratio-context/scripts/tune.py",
+      "sha256": "93a386987d328aa02a44f66bcc75f30f4a25a8662988981a771a0a82fb749882"
+    },
+    {
+      "bytes": 4704,
+      "path": "golden-ratio-context/tests/test_tune.py",
+      "sha256": "de06d0995376a7f86a0ae02613f09bc78cf0447b220346c323484255361a45e4"
+    }
+  ],
+  "generated": "2026-12-13T00:00:00Z",
+  "skill": "golden-ratio-context",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "11/11 OK"
+  },
+  "version": "0.1.0",
+  "zip": {
+    "bytes": 6268,
+    "file": "golden-ratio-context.zip",
+    "sha256": "cfb7c54663193c6511855d1ae46a878b9c310d6823b177f6dc51f31da3098691"
+  }
+}
