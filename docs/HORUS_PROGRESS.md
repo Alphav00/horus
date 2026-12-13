@@ -74,6 +74,10 @@ Not uploaded.
 - **Package signature:** no detached `.sig` for the skills package. The live
   chart does not ask for one; the stated preflight does.
 - **Cerberus:** not run; the panel is behind Access.
+- **Break-glass access:** `tools/horusctl/` is in this repo with 36 tests. It
+  uses a Cloudflare Access service token for `/converge/mint`, the Cerberus
+  panel and other Access apps. The Service Auth policy and the token are
+  operator actions; not yet recorded here.
 - **Argus Worker and gate methodology:** open.
 - **DNS live signature:** unproven; the 12 DNS tests use a local key only.
 
@@ -126,3 +130,9 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
 - `2026-12-13`: Extended the schema-lock fixtures to the other fail-closed
   paths: a malformed lock, a duplicate path and a path outside the repo. The
   same `Schema lock` CI job runs them. No upload; the Worker is unchanged.
+- `2026-12-13`: Added `tools/horusctl/`: a stdlib-only break-glass CLI for
+  Access-protected Horus routes. `status`, `doctor`, `mint`, `verify` and `get`;
+  the secret comes from the environment or a 0600 file and never from argv.
+  Redirects and proxies are refused. 36 tests pass. A live `status` read at
+  build time returned seq 1393, light GpFl3W (not signature-checked by this
+  tool). No Worker change and no upload.

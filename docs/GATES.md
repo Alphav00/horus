@@ -188,6 +188,9 @@ Not run. No verdict record.
 ### Inputs
 
 - A Cloudflare Access session or a service token allowed by the Cerberus policy.
+  With a service token, `python3 tools/horusctl/horusctl.py get
+  https://mcp.pathofphi.com/cerberus --out cerberus.html` saves the panel to a
+  0600 file. See `tools/horusctl/README.md`.
 - The target policy or agent name.
 - The review payload:
   - five skill names
@@ -201,7 +204,8 @@ Not run. No verdict record.
 ### Steps
 
 1. Open the panel through Access. Do not follow a 302 to
-   `*.cloudflareaccess.com`; that is out of range.
+   `*.cloudflareaccess.com`; that is out of range. `horusctl get` refuses the
+   redirect and exits 2 when the token is not accepted.
 2. Select the review target or policy.
 3. Submit the package and audit evidence in Judge.
 4. Record the verdict and the reviewer identity.

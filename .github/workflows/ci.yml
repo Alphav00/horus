@@ -69,6 +69,18 @@ jobs:
       - name: Schema lock fixtures (changed, missing, unlocked, malformed, duplicate, escape)
         run: python3 -m unittest contracts/test_schema_lock.py -v
 
+  horusctl:
+    name: Horusctl
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Tests
+        run: python3 -m unittest discover -s tools/horusctl -p "test_*.py" -v
+
   skill-drift:
     name: Skill drift
     runs-on: ubuntu-latest
