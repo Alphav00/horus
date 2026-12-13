@@ -1,64 +1,290 @@
-# Minimal design-graph contract for a governed multi-loop agent system.
-# Syntax is illustrative (as the source repository states). Define payload schemas separately,
-# and enforce anchor and frozen-rule immutability outside the optimizing agents' authority.
+# Filled design-graph contract: Horus skill-install gate.
+# Source of facts: lattice-edge main at df8dfdf (PRs #312, #319, #321, #323, #324) and their tests.
+# Every value below is read from code, a test or a merged PR. Where code enforces nothing, the field
+# says so with enforced: false and names the gap; no field is a placeholder.
+# Payload schemas live in this file, not in prose.
 
-graph: <name>/v1
+graph: horus/skill-install/v1
 model: grounded-loop-graph
+design_version: 4            # integer; history in references/evolution.yaml
+bounds_version: 1            # integer; defined in references/evolution.yaml
 
 root_objective:
-  owner: <human role>
-  statement: <what "better" means>
+  owner: horus_release_owner        # human role
+  statement: "An installed skill bundle is exactly the bundle the publisher pinned, and no unsafe archive entry reaches disk."
   machine_revisable: false
 
 limits:
-  max_retries: <n>
-  max_depth: <n>
-  max_fan_out: <n>
-  max_tokens: <n>
-  timeout: <duration>
+  max_retries: 0                    # one verify pass; a failure stops, nothing is retried in code
+  max_depth: 1
+  max_fan_out: 1
+  max_tokens: 0                     # the gate makes no model call
+  max_cost_usd: 0
+  timeout:
+    connect_seconds: 10             # HorusClient.kt:142
+    read_seconds: 30                # HorusClient.kt:143, per read, not per download
+    total_wall_seconds:
+      enforced: false
+      gap: "no total deadline in code: a server that trickles bytes inside 30 s reads can hold the install open"
+    scope: "per request; one install makes about 8 requests (alias, epoch, epoch.sig, DoH TXT, index, index.sig, manifest, bundle); DNS resolution is not covered by connectTimeout"
+    guarantees: "per request, a dead or silent host fails within 10 s (connect) or 30 s (no bytes)"
+    prevents: "an install that hangs forever on an unreachable host"
 
-anchors:                      # evidence the optimizers cannot manufacture
-  <anchor_id>:
-    source: <test runner | live telemetry | human observation>
-    writable_by: []           # required: nothing inside the optimizing graph
+anchors:                            # evidence the install path cannot manufacture
+  publisher_sha256_pin:
+    source: "the sha256 in the signed index entry's manifest and bundle URL paths, anchored to the Horus origin (SkillUpdates.manifestShaFromUrl / artifactShaFromUrl)"
+    writable_by: []
+  core_test_suite:
+    source: ":core:test, run outside the install path"
+    writable_by: []
+  zp_gate_script:
+    source: "scripts/verify_zp_gate.py"
+    writable_by: []
+  tamper_test:
+    source: "1-byte tamper rejection test"
+    writable_by: []
+  release_signing_key:
+    source: "Ed25519 public keys in HorusTrust.GOLDEN_PUBKEYS; the code marks them not_verified until compared byte for byte with the release owner's copy"
+    writable_by: []
+  signed_dns_beacon:
+    source: "HorusDnsBeacon.kt (#324): a signed DNS TXT record that must match the lighthouse chart (h, seq, exp, light, range); checked fresh and permitting install before any manifest or bundle fetch. On 2026-12-13 the chart says range=read, so this anchor refuses every install today"
+    writable_by: []
 
 frozen_rules:
-  <rule_id>:
-    value: <threshold or suite>
-    visible_to: [<loop_id>, ...]
-    mutable_by: [<human role>]
+  max_files:
+    value: 512                      # SkillManifest.MAX_FILES
+    visible_to: [skill_install]
+    mutable_by: [horus_release_owner]
+  max_file_bytes:
+    value: 8388608                  # 8 MiB, SkillManifest.MAX_FILE_BYTES
+    visible_to: [skill_install]
+    mutable_by: [horus_release_owner]
+  max_total_bytes:
+    value: 67108864                 # 64 MiB, SkillManifest.MAX_TOTAL_BYTES
+    visible_to: [skill_install]
+    mutable_by: [horus_release_owner]
+  max_zip_entries:
+    value: 2048                     # SkillManifestVerifier.MAX_ENTRIES
+    visible_to: [skill_install]
+    mutable_by: [horus_release_owner]
+  unsafe_entry_rule:
+    value: "reject absolute paths, '..', symlinks, and entries outside the skill dir"
+    visible_to: [skill_install]
+    mutable_by: [horus_release_owner]
 
 loops:
-  <loop_id>:
-    controls: <quality or variable>
-    reference_owner: <loop_id | human role>
-    measures: [<metric>, ...]
-    actors: [<agent | tool | human>, ...]
-    actions: [<allowed action>, ...]
-    cadence: <per_attempt | per_run | per_candidate | per_release | every_n_runs_or_incident>
-    authority: [<what this loop may change>]
-    budget: { tokens: <n>, cost: <n>, wall_time: <duration> }
-    stop_when: <condition>
-    escalate_when: <condition>
-    independent_from: [<loop_id>, ...]   # required for watch/evaluate/audit loops
+  skill_install:
+    status: shipped
+    controls: "bundle integrity and install safety"
+    reference_owner: horus_release_owner
+    measures:
+      - "signed DNS beacon is fresh and permits install"
+      - "skills index signature verifies under the pinned keys"
+      - "entry is listed in the signed index"
+      - "sha256(local bytes) == pinned sha256"
+      - "byte count == declared byte count"
+      - "file count <= 512"
+      - "each file size <= 8 MiB"
+      - "total size <= 64 MiB"
+      - "zip entry count <= 2048"
+      - "unsafe entry count == 0"
+    actors: [SkillManifest, SkillStore, skill-install gate]
+    actions: [verify, halt, write_bundle, write_trace]
+    cadence: per_install
+    authority: [read the bundle in memory, refuse the install, write to the skill store, write the install trace]
+    budget:
+      tokens: 0
+      cost_usd: 0
+      wall_time: "see limits.timeout (per request only; total not enforced)"
+    stop_when: "every measure passes and the ledger points at the new files"
+    escalate_when: "any measure fails, or the pin is missing, unreadable, or malformed"
+    independent_from: []
 
-edges:                        # an edge missing any of these fields is decoration, not a contract
-  - id: <edge_id>
-    from: <loop_id | anchor_id | rule_id>
-    to: <loop_id>
-    type: <feeds | watches | constrains | corrects | vetoes | arbitrates | owns_reference | grounds>
-    payload: <schema name>
-    activation: <condition>
-    authority_effect: <what the receiver may do differently>
-    acceptance: <rule the evidence must pass before the receiver acts>
-    on_failure: <retry | fallback | escalate | halt>
+  manifest_updater:
+    status: proposed       # no poller code on main
+    controls: "freshness and provenance of the manifest index"
+    reference_owner: horus_release_owner
+    measures: [manifest_version, fetched_at, signature_ok]
+    actors: [manifest_updater, skills_index_mirror]
+    actions: [read_index, propose_pin]
+    cadence: every_n_runs_or_incident
+    authority: [read only; may propose a pin, may not write one]
+    budget: { tokens: 0, cost_usd: 0, wall_time: "same per-request limits as skill_install" }
+    stop_when: "proposed pin equals the installed pin"
+    escalate_when: "index is unsigned, stale, or served by an unpinned mirror"
+    independent_from: [skill_install]
+
+  release_policy:
+    status: proposed
+    controls: "the pinned manifest index and the frozen bounds"
+    reference_owner: horus_release_owner
+    measures: [core_test_suite_result, zp_gate_result, manifest_signature]
+    actors: [release process, human release owner]
+    actions: [publish_manifest, change_bounds]
+    cadence: per_release
+    authority: [write the manifest index, change frozen rule values]
+    budget: { tokens: 0, cost_usd: 0, wall_time: "human step; no machine budget" }
+    stop_when: "the release is signed and published"
+    escalate_when: "core tests, ZP gate, or signature check fails"
+    independent_from: [skill_install, manifest_updater]
+
+edges:                             # every edge carries payload, activation, authority_effect, acceptance, failure behavior
+  - id: updater_feed_to_gate
+    status: proposed
+    from: manifest_updater
+    to: skill_install
+    type: feeds
+    payload: SkillPinFeed/v1         # proposed shape; the shipped index entry is SignedIndexEntry/v1 below
+    payload_schema:
+      type: object
+      required: [skill_id, version, source_url, sha256, byte_count, manifest_version, published_at, signature]
+      additionalProperties: false
+      properties:
+        skill_id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,63}$" }
+        version: { type: string }
+        source_url: { type: string, pattern: "^https://" }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        byte_count: { type: integer, minimum: 1, maximum: 67108864 }
+        manifest_version: { type: integer, minimum: 1 }
+        published_at: { type: string, format: date-time }
+        signature: { type: string }
+        mirror: { type: string, pattern: "^https://" }
+    activation: "updater sees manifest_version greater than the installed manifest_version"
+    authority_effect: "the gate may start one verification pass; the feed cannot relax a bound or skip a check"
+    acceptance:
+      - "signature verifies against the release_signing_key anchor"
+      - "source_url host is on the publisher allowlist"
+      - "sha256 is 64 lowercase hex characters"
+      - "byte_count is between 1 and 64 MiB"
+      - "downloaded bytes hash to sha256 and match byte_count"
+    on_failure: >-
+      transient fetch error or timeout: retry once with the cached pin, then halt and keep
+      the installed bundle; hash, signature, allowlist, or size mismatch: halt, escalate to
+      the release owner, and write nothing
+
+  - id: release_owns_index
+    status: proposed
+    from: release_policy
+    to: manifest_updater
+    type: owns_reference
+    payload: ManifestIndex/v1
+    payload_schema:
+      type: object
+      required: [index_version, released_at, pins, signature]
+      additionalProperties: false
+      properties:
+        index_version: { type: integer, minimum: 1 }
+        released_at: { type: string, format: date-time }
+        pins:
+          type: array
+          items:
+            type: object
+            required: [skill_id, version, source_url, sha256, byte_count]
+            additionalProperties: false
+            properties:
+              skill_id: { type: string }
+              version: { type: string }
+              source_url: { type: string, pattern: "^https://" }
+              sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+              byte_count: { type: integer, minimum: 1 }
+        signature: { type: string }
+    activation: "a release is published"
+    authority_effect: "the updater drops any cached pin that the new index does not list"
+    acceptance: "index signature verifies and core tests passed for this release"
+    on_failure: "halt; the updater keeps the old pin"
+
+  - id: pin_grounds_gate
+    status: shipped
+    from: publisher_sha256_pin
+    to: skill_install
+    type: grounds
+    payload: SignedIndexEntry/v1
+    payload_schema:
+      type: object
+      required: [name, version, manifest, bundle]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        version: { type: string }
+        manifest: { type: string, description: "URL on the Horus origin whose path carries the manifest sha256" }
+        bundle: { type: string, description: "URL on the Horus origin whose path carries the bundle sha256" }
+    activation: "every install attempt, before any bundle byte is fetched"
+    authority_effect: "the gate may only accept bytes whose sha256 equals this pin; nothing else can widen it"
+    acceptance: "the entry is in the index whose detached Ed25519 signature verifies, both URLs are on the Horus origin, and each path yields a 64-hex sha256"
+    on_failure: "halt"
+
+  - id: tests_ground_release
+    status: proposed
+    from: core_test_suite
+    to: release_policy
+    type: grounds
+    payload: TestResult/v1
+    payload_schema:
+      type: object
+      required: [suite, passed, failed, exit_code]
+      additionalProperties: false
+      properties:
+        suite: { type: string }
+        passed: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        exit_code: { type: integer }
+    activation: "every release candidate"
+    authority_effect: "a release may be signed only when this result passes; it cannot change a bound"
+    acceptance: "suite is ':core:test', failed is 0, exit_code is 0"
+    on_failure: "halt"
 
 topology_constraints:
   every_reference_has_owner: true
   optimizing_loops_cannot_write_anchors: true
-  frozen_rules_cannot_be_weakened_by: [<optimizing loop ids>]
+  frozen_rules_cannot_be_weakened_by: [skill_install, manifest_updater]
   bounded_cycles: true
-  required_grounding_path: [<anchor_id>, <audit_loop_id>, <evaluator_loop_id>]
+  required_grounding_path: [publisher_sha256_pin, core_test_suite, release_policy, skill_install]
 
+# Criterion 8, in the order Chi set: (1) install trace, (2) atomic install with rollback,
+# (3) signed trace, then the evolution record.
 observability:
-  trace: [design_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost]
+  trace: [design_version, bounds_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost]
+  run_trace_edges: [updater_feed_to_gate, release_owns_index, pin_grounds_gate, tests_ground_release]
+
+  install_trace:
+    status: shipped                 # #323, InstallTrace.kt
+    format: InstallTrace/v1
+    location: "<skills root>/traces/trace-<started_at>-<bundle_sha12>[-n].json"
+    fields: [format, state, skill, version, manifest_sha256, bundle_sha256, started_at, finished_at, verdict, stage, detail]
+    written: "open record fsynced before the first bundle byte; closed record with verdict and failing stage after"
+    scope: "attempts that pass the beacon, signed-index, in-index and pin checks; earlier refusals throw a typed SkillInstallRefused and write no record (SkillStore.kt:65-91)"
+    retention: "not deleted by the install path, except one known gap below"
+    known_gap: "a signed skill named 'traces' maps to the trace directory, and post-install cleanup would delete every trace; fix: reserve the name in SkillUpdates (code follow-up)"
+    verified_by: "core InstallTraceTest (open, closed pass, closed fail)"
+    guarantees: "every attempt that reaches the fetch stage, including one that crashed mid-write, leaves a record on disk"
+    prevents: "a failed or halted install that leaves no evidence for review"
+
+  atomic_install:
+    status: shipped                 # #321 + #323, SkillStore.kt
+    method: "content-addressed files (<sha>.zip, <sha>.manifest.json) written via .part + fsync + rename; the ledger rename is the single commit point"
+    rollback: "before the ledger rename the old ledger row still points at the previous files, which are only deleted after the commit"
+    last_good: "the previous bundle and manifest stay on disk until the new ledger row is committed"
+    verified_by: "code reading of SkillStore.apply; SkillStoreTest covers the happy path only, there is no crash or rollback test"
+    guarantees: "the ledger always points at a complete, verified bundle: the old one or the new one"
+    prevents: "a half-copied skill after a crash or kill during the write"
+
+  trace_signing:
+    status: proposed                # not on main: trace files are plain JSON
+    method: "hash chain: each closed record adds prev_sha256 = sha256 of the previous closed record's bytes; the first record chains to 64 zeros"
+    check: "a reader recomputes the chain over traces/ in started_at order; any break names the first altered record"
+    head_anchor: "the newest chain hash is sent off the device (Horus telemetry) after each close; without that copy, truncation or a full rewrite by someone with write access is not detected"
+    key_needed: false               # a chain needs no key on the phone; a signature would need a device key (DeviceHorusKey.kt)
+    guarantees: "editing, deleting or reordering a past record breaks the chain at that record, checked against the off-device head"
+    prevents: "a forged pass written into the trace directory going unnoticed in review"
+
+  artifacts:
+    design: "references/graph-contract.yaml (this file), design_version above"
+    run: "observability.install_trace records on the device"
+    evolution: "references/evolution.yaml"
+
+# Not governance. Kept only so readers know they were considered.
+non_governing_notes:
+  - name: golden_ratio_schema
+    excluded_because: "no loop controls it, no reference owner, no measurement source"
+  - name: harmonic_resonance_schema
+    excluded_because: "no loop controls it, no reference owner, no measurement source"
