@@ -354,7 +354,7 @@ class GateHardening(unittest.TestCase):
         api = type('A', (), {'kv': {}, 'kv_put': lambda self, k, v, ttl=None: self.kv.update({k: v}), 'txt_upsert': lambda self, n, t, ttl: None})()
         http = type('H', (), {'get': lambda self, u: (503, b'')})()
         sleeps = []
-        with open('/tmp/horus-repo/signer/chart.template.json', encoding='utf-8') as fh:
+        with open(os.path.join(HERE, "chart.template.json"), encoding="utf-8") as fh:
             tmpl = json.load(fh)
         ctl = hs.Controller(api, http, sk.sign, [pk], tmpl, 'proto', clock=lambda: 1800000000, sleep=lambda x: sleeps.append(x), defer_verify=True)
         st = dict(hs.NEW_STATE)

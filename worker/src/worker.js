@@ -27,6 +27,7 @@ import { STUDIO_HTML } from "./studio.js";
 //   alias              latest chart bytes (copy of epoch:<seq>:json)
 //   epoch:<seq>:json   immutable chart bytes
 //   epoch:<seq>:sig    Ed25519 signature over those bytes, base64url, 86 chars
+//   skills:sig         Ed25519 signature over the /skills.json bytes, base64url, 86 chars
 //   agent:<agent_id>   that agent's Ed25519 public key, base64url (raw 32 bytes)
 //   s:<bucket>:<agent> one sighting per agent per window; expires on its own
 //   cap:<yyyymmdd>     count of sighting-related KV writes today (UTC)
@@ -227,6 +228,11 @@ if (m) {
       if (p === "/skills.json") {
         return new Response(SKILLS_JSON, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } });
       }
+      if (p === "/skills.json.sig") {
+        const v = await env.HORUS.get("skills:sig");
+        if (!v) return json('{"error":"skills_index_unsigned"}', 503, NO_STORE);
+        return new Response(v, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } });
+      }
       if (p === "/sitemap.xml") {
         const u = ["/", "/.well-known/horus.json", "/skills", "/skills.json", ...SKILLS.map((s) => new URL(s.manifest).pathname), ...Object.keys(BLOK_FILES)];
         const x = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -390,6 +396,6 @@ const HTML = `<!doctype html>
 </body>
 </html>`;
 const SKILLS = Object.freeze([{ name: "master-blok-generator", version: "0.2", manifest: "https://horus.pathofphi.com/v1/manifests/756879db2cae6ca3c77057c70c10d65ba89968d817a46c94a1ff234686d74dc7", bundle: "https://horus.pathofphi.com/v1/artifacts/1bbef73e7b305d7900c6f93f6818404451b3defccee25a07800b8d0fc9846e62.zip" }]);
-const SKILLS_JSON = JSON.stringify({ kind: "horus-skills-index", signed: false, note: "Unsigned convenience index. Verify each manifest by its sha256 path before use.", skills: SKILLS }, null, 2) + "\n";
+const SKILLS_JSON = JSON.stringify({ kind: "horus-skills-index", signed: true, note: "Signed index. The detached Ed25519 signature over these exact bytes is at /skills.json.sig.", skills: SKILLS }, null, 2) + "\n";
 const escH = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
-const SKILLS_HTML = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Horus skills</title><link rel=\"alternate\" type=\"application/json\" href=\"https://horus.pathofphi.com/skills.json\"></head><body><h1>Horus skills</h1><p>Content-addressed skill bundles. Each URL path is the sha256 of its bytes. Machine index: <a href=\"/skills.json\">/skills.json</a> (unsigned).</p><ul>" + SKILLS.map((s) => "<li><strong>" + escH(s.name) + "</strong> v" + escH(s.version) + ": <a href=\"" + escH(s.manifest) + "\">manifest</a> \u00b7 <a href=\"" + escH(s.bundle) + "\">bundle</a></li>").join("") + "</ul></body></html>\n";
+const SKILLS_HTML = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Horus skills</title><link rel=\"alternate\" type=\"application/json\" href=\"https://horus.pathofphi.com/skills.json\"></head><body><h1>Horus skills</h1><p>Content-addressed skill bundles. Each URL path is the sha256 of its bytes. Machine index: <a href=\"/skills.json\">/skills.json</a> and its <a href=\"/skills.json.sig\">signature</a>.</p><ul>" + SKILLS.map((s) => "<li><strong>" + escH(s.name) + "</strong> v" + escH(s.version) + ": <a href=\"" + escH(s.manifest) + "\">manifest</a> \u00b7 <a href=\"" + escH(s.bundle) + "\">bundle</a></li>").join("") + "</ul></body></html>\n";
