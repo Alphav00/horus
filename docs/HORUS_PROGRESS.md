@@ -27,7 +27,8 @@ The chart has no `/v1/manifests/<index-hash>` pointer. Discovery uses
 
 ## External lighthouse work
 
-Five skills are built and packaged outside this repo:
+Five skills are built and packaged outside this repo, and mirrored under
+`skills/` so CI runs their suites. The external package is unchanged:
 
 - `dns-stigmergy`
 - `agent-of-phi`
@@ -53,8 +54,9 @@ Not uploaded.
 - **Upload point:** `/skills.json` only. The live chart's `skills` node has no
   `sha256`; a chart-pointer release needs a new signed chart.
 - **Chart signature:** K1 verifies; K2 does not, as expected.
-- **Schema lock:** no `schemas/LOCK.json` in this checkout; the check cannot
-  pass as stated.
+- **Schema lock:** closed in this repo. `schemas/LOCK.json` pins the six
+  `*.schema.json` files; `contracts/check_schema_lock.py` fails closed and runs
+  in CI. Schemas outside this repo are not covered.
 - **Package signature:** no detached `.sig` for the skills package. The live
   chart does not ask for one; the stated preflight does.
 - **Cerberus:** not run; the panel is behind Access.
@@ -89,3 +91,8 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
 - `2026-12-13T13:50:35Z`: Snapshot refreshed: chart seq 1386, expiry
   `2026-12-13T14:49:08Z`, K1 verified, K2 failed as expected. Live index still
   has one entry: `master-blok-generator`.
+- `2026-12-13`: CI added (`.github/workflows/ci.yml`): contract self-test, ZP
+  fixtures, the five skill suites and the schema lock, with
+  `jsonschema==4.26.0`. `schemas/LOCK.json` and
+  `contracts/check_schema_lock.py` added. Five skill sources mirrored under
+  `skills/`. Not uploaded; the Worker is unchanged.

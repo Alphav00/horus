@@ -15,7 +15,7 @@ release owner's go.
 
 | Gate | State |
 |---|---|
-| Schema lock | Open: no `schemas/LOCK.json` |
+| Schema lock | Closed in this repo: `schemas/LOCK.json` and `contracts/check_schema_lock.py` run in CI |
 | Package signature | Open: no detached `.sig` for the package |
 | Cerberus | Open: not run; panel behind Cloudflare Access |
 
@@ -23,17 +23,22 @@ release owner's go.
 
 ### Current state
 
-No `schemas/LOCK.json` exists in `Alphav00/horus` or in `lattice-edge`.
+`schemas/LOCK.json` pins all six `*.schema.json` files in `Alphav00/horus`:
+the three contracts and the three skill schemas, now mirrored under `skills/`.
+`contracts/check_schema_lock.py` fails closed on a missing file, a changed byte
+hash or an unlocked schema. CI runs it on every push and pull request to
+`main`.
 
-`contracts/check.py` pins the Silas contract schema by canonical sha256:
+`contracts/check.py` also pins the Silas contract schema by canonical sha256:
 `e19d763fc33b1c14312dacd2af69f4b39f20e88f80ab886330120c83f67a1900`.
 
-It does not lock the three skill schemas.
+Schemas outside this repo, such as `lattice-edge` and the app's Room schemas,
+are out of scope.
 
 ### Inputs
 
-- Scope decision: the three skill schemas, or the Horus contracts.
-- Canonical sha256 values today:
+- Scope: every `*.schema.json` in this repo.
+- Byte sha256 values today:
   - `agent-of-phi/assets/assignment.schema.json`:
     `74b977abdb0bbfbad0a075a5159a003339f2baf17e3f336d059985a3f3bb728f`
   - `agent-ontology-graph/assets/graph.schema.json`:
@@ -41,17 +46,18 @@ It does not lock the three skill schemas.
   - `deterministic-code-review/assets/review.schema.json`:
     `dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b`
 - Lock path: `schemas/LOCK.json`.
-- A guard command that fails closed.
+- Guard: `contracts/check_schema_lock.py`.
 
 ### Steps
 
-1. Choose the scope. Copy the schemas under `schemas/`, or point the lock at
-   the external bundle paths.
-2. Write `schemas/LOCK.json` with `path` and `sha256` for each file.
-3. Add a guard that fails on a missing path or a changed hash.
-4. Run the guard in CI before any bundle is built.
-5. Record the guard output in the release record.
-6. Run the existing checks:
+1. Scope: done. Every `*.schema.json` in this repo is locked, wherever it sits.
+2. `schemas/LOCK.json`: done. One `path` and `sha256` pair per file; the hash
+   is over the file bytes.
+3. Guard: done. It fails on a missing path, a changed hash or a schema with no
+   lock entry.
+4. CI: done. Job `schema-lock` in `.github/workflows/ci.yml` runs the guard.
+5. Open: record the guard output in the release record.
+6. The existing checks also run in CI:
    - `python3 contracts/check.py --self-test` (needs `jsonschema==4.26.0`)
    - `python3 -m unittest contracts/test_zp.py`
    - in `lattice-edge`: `python3 scripts/verify_zp_gate.py`
