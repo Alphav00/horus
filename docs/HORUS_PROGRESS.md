@@ -9,6 +9,8 @@ directives: track Horus progress here, and forward external lighthouse work to
 
 Last checked: `2026-12-13T13:50:35Z`.
 
+The program spec and roadmap are in [`PROGRAM.md`](PROGRAM.md).
+
 ## Live Horus
 
 | Item | State |
@@ -142,3 +144,7 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   not printed and not written to the audit log; a stale pass fails with a
   clear message and an audit line with `stage: verify`. 43 tests, including a
   good pass and a stale one. No Worker change and no upload.
+- `2026-12-13`: Added `docs/PROGRAM.md`: the program spec and roadmap. It
+  states the purpose, seven principles, six target capabilities, five phases,
+  nine acceptance tests and five open decisions. No code, Worker or Access
+  change.
