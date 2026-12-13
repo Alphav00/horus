@@ -35,6 +35,19 @@ jobs:
       - name: Zero-placeholder gate fixtures
         run: python3 -m unittest contracts/test_zp.py -v
 
+  dead-drop:
+    name: Dead drop
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: drop.py offline tests
+        working-directory: dead-drop
+        run: python3 -W error::ResourceWarning -m unittest test_drop -v
+
   skills:
     name: Skill ${{ matrix.skill }}
     runs-on: ubuntu-latest
