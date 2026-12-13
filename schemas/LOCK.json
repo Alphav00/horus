@@ -1,0 +1,30 @@
+{
+  "locked": [
+    {
+      "path": "contracts/approval-handshake.schema.json",
+      "sha256": "c1aea71454a395f8c3e086fce591339ec8bb2e8545299d4e17a4cd952b67de67"
+    },
+    {
+      "path": "contracts/silas-vance-answers.schema.json",
+      "sha256": "2be0dbc2faf01502c5368b7765dd39c56b7bd0e9a5d782156f04a368d93ed3b7"
+    },
+    {
+      "path": "contracts/skill-manifest.schema.json",
+      "sha256": "0125728e4ae76efe3cd39ca1f42d69a4aba33656074957773498e9c0eb4e6904"
+    },
+    {
+      "path": "skills/agent-of-phi/assets/assignment.schema.json",
+      "sha256": "74b977abdb0bbfbad0a075a5159a003339f2baf17e3f336d059985a3f3bb728f"
+    },
+    {
+      "path": "skills/agent-ontology-graph/assets/graph.schema.json",
+      "sha256": "b63339486f3ca6c25e6bba9fdf2cc579455578fa92b202883f3330d15a4f3c6c"
+    },
+    {
+      "path": "skills/deterministic-code-review/assets/review.schema.json",
+      "sha256": "dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b"
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Every *.schema.json in this repo: the three contracts and the three skill schemas. sha256 is over the file bytes."
+}
