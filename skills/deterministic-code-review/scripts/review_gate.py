@@ -35,7 +35,7 @@ FORBIDDEN = (
 PLACEHOLDER_TOKENS = ("{" * 2, "<" + "insert", "PLACEHOLDER")
 SKIP_TOKENS = ("@Disabled", "@Ignore", "xit(", "xdescribe(")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-HUNK = re.compile(r"\\+(\\d+)(?:,\\d+)?")
+HUNK = re.compile(r"\+(\d+)(?:,\d+)?")
 
 REQUEST_KEYS = {
     "author",
