@@ -5,12 +5,24 @@
       "sha256": "c1aea71454a395f8c3e086fce591339ec8bb2e8545299d4e17a4cd952b67de67"
     },
     {
+      "path": "contracts/context-cluster.schema.json",
+      "sha256": "e77f3bebd9eee05d40b35b7116f5786738ebcca92840fda5b47b6586fa2e4f9c"
+    },
+    {
+      "path": "contracts/latency-metrics.schema.json",
+      "sha256": "b057a3835d4a696918901c2a876ab71b5de5db76aaf2ef5274a00998273f7060"
+    },
+    {
       "path": "contracts/silas-vance-answers.schema.json",
       "sha256": "2be0dbc2faf01502c5368b7765dd39c56b7bd0e9a5d782156f04a368d93ed3b7"
     },
     {
       "path": "contracts/skill-manifest.schema.json",
       "sha256": "0125728e4ae76efe3cd39ca1f42d69a4aba33656074957773498e9c0eb4e6904"
+    },
+    {
+      "path": "contracts/stigmergic-network.schema.json",
+      "sha256": "8a231483515c236688c1978ac3e1395a65a095a89fdbaf9be8083b45e1131bb2"
     },
     {
       "path": "skills/agent-of-phi/assets/assignment.schema.json",
@@ -26,5 +38,5 @@
     }
   ],
   "schema_version": 1,
-  "scope": "Every *.schema.json in this repo: the three contracts and the three skill schemas. sha256 is over the file bytes."
+  "scope": "Every *.schema.json in this repo: the six contracts and the three skill schemas. sha256 is over the file bytes."
 }

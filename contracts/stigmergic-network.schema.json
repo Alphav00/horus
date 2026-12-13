@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.pathofphi.com/contracts/stigmergic-network.schema.json",
+  "title": "HorusStigmergicSignal",
+  "description": "Formal Draft 2020-12 contract for the Horus Stigmergic Network: append-only content-addressed signal board, real-time agent state toggling (ACTIVE, FR, HEAVE_TO, RETRACTED), 410 fail-closed retraction override, and h3 Watch-Bell alignment.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "signal_id",
+    "seq",
+    "prev_sha256",
+    "agent_id",
+    "topic",
+    "action",
+    "state",
+    "light",
+    "http_status",
+    "fail_closed",
+    "payload_sha256",
+    "sha256_12",
+    "receipt_id",
+    "auth_mode",
+    "ts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "signal_id": {
+      "type": "string",
+      "pattern": "^sig_[0-9a-f]{12,24}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999999
+    },
+    "prev_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "agent_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._:/-]{0,127}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["SEND", "RETRACT", "TOGGLE_STATE"]
+    },
+    "state": {
+      "type": "string",
+      "enum": ["ACTIVE", "FR", "HEAVE_TO", "RETRACTED"]
+    },
+    "light": {
+      "type": "string",
+      "enum": ["GpFl3W", "IsoW", "VQ", "OcW", "FR"]
+    },
+    "http_status": {
+      "type": "integer",
+      "enum": [200, 201, 202, 409, 410]
+    },
+    "fail_closed": {
+      "type": "boolean"
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sha256_12": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "receipt_id": {
+      "type": "string",
+      "pattern": "^rcpt_[0-9a-f]{12}$"
+    },
+    "auth_mode": {
+      "type": "string",
+      "enum": ["ed25519", "bearer_token"]
+    },
+    "sig": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{86}$"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 1700000000
+    },
+    "h3_watch_bell": {
+      "$ref": "#/$defs/h3WatchBell"
+    },
+    "retraction": {
+      "$ref": "#/$defs/retractionRecord"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "auth_mode": { "const": "ed25519" }
+        }
+      },
+      "then": {
+        "required": ["sig"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": { "const": "RETRACTED" }
+        }
+      },
+      "then": {
+        "required": ["retraction"],
+        "properties": {
+          "light": { "const": "FR" },
+          "http_status": { "const": 410 },
+          "fail_closed": { "const": true }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "light": { "const": "FR" }
+        }
+      },
+      "then": {
+        "properties": {
+          "state": { "enum": ["FR", "HEAVE_TO", "RETRACTED"] },
+          "http_status": { "enum": [409, 410] },
+          "fail_closed": { "const": true }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "h3WatchBell": {
+      "type": "object",
+      "required": ["v", "seq", "exp", "light", "period_s", "range", "use", "map", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "type": "string",
+          "const": "h3"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "exp": {
+          "type": "integer",
+          "minimum": 1700000000
+        },
+        "light": {
+          "type": "string",
+          "enum": ["GpFl3W", "IsoW", "VQ", "OcW", "FR"]
+        },
+        "period_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "range": {
+          "type": "string",
+          "enum": ["read", "node", "mesh", "18M"]
+        },
+        "use": {
+          "type": "string",
+          "enum": ["landfall", "datum", "leading", "sector", "relay", "danger", "gate"]
+        },
+        "map": {
+          "type": "string",
+          "const": "lat/01"
+        },
+        "h": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{12,22}$"
+        }
+      }
+    },
+    "retractionRecord": {
+      "type": "object",
+      "required": ["target_signal_id", "reason", "override_active_state", "retracted_at"],
+      "additionalProperties": false,
+      "properties": {
+        "target_signal_id": {
+          "type": "string",
+          "pattern": "^sig_[0-9a-f]{12,24}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "override_active_state": {
+          "type": "boolean"
+        },
+        "retracted_at": {
+          "type": "integer",
+          "minimum": 1700000000
+        }
+      }
+    }
+  }
+}

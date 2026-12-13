@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.pathofphi.com/contracts/latency-metrics.schema.json",
+  "title": "HorusBootLatencyMetrics",
+  "description": "Formal Draft 2020-12 contract for Horus Context Cluster Calcification and Stigmergic Signal-Retraction latency and throughput metrics pushed to Alphav00/.boot.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "captured_at_utc",
+    "horus_base_commit",
+    "horus_base_sha256_12",
+    "boot_manifest_sha256_12",
+    "serialization",
+    "environment",
+    "flows",
+    "baseline_reference",
+    "receipts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "captured_at_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "horus_base_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "horus_base_sha256_12": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "boot_manifest_sha256_12": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "serialization": {
+      "type": "string",
+      "const": "1:1:1:1:1"
+    },
+    "environment": {
+      "$ref": "#/$defs/benchmarkEnv"
+    },
+    "flows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/flowMetric"
+      }
+    },
+    "baseline_reference": {
+      "$ref": "#/$defs/baselineRef"
+    },
+    "receipts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/fileReceipt"
+      }
+    }
+  },
+  "$defs": {
+    "benchmarkEnv": {
+      "type": "object",
+      "required": ["runtime", "node_version", "crypto_impl", "iterations"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "node_version": {
+          "type": "string",
+          "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "crypto_impl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      }
+    },
+    "flowMetric": {
+      "type": "object",
+      "required": [
+        "flow_id",
+        "iterations",
+        "p50_ms",
+        "p95_ms",
+        "p99_ms",
+        "mean_ms",
+        "min_ms",
+        "max_ms",
+        "throughput_ops_sec"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "flow_id": {
+          "type": "string",
+          "enum": [
+            "calcification_snapshot",
+            "signal_send",
+            "signal_retract_fail_closed",
+            "state_toggle_fr_410",
+            "handshake_decide_ed25519",
+            "cas_put_manifest"
+          ]
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "p50_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p99_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mean_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "throughput_ops_sec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "baselineRef": {
+      "type": "object",
+      "required": [
+        "dns_txt_ttl_s",
+        "kv_propagation_ms",
+        "h3_watch_bell_period_s",
+        "http_v1_target_ms",
+        "lattice_core_baseline_ms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dns_txt_ttl_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kv_propagation_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h3_watch_bell_period_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "http_v1_target_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lattice_core_baseline_ms": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "fileReceipt": {
+      "type": "object",
+      "required": ["path", "bytes", "sha256_12"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9._/-]+$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256_12": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}$"
+        }
+      }
+    }
+  }
+}
