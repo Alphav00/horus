@@ -1,0 +1,37 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 4617,
+      "path": "dns-stigmergy/SKILL.md",
+      "sha256": "da49830c894f92125091b168afb258193b9693f1524f8ba32268e74d422c6751"
+    },
+    {
+      "bytes": 4967,
+      "path": "dns-stigmergy/references/protocol.md",
+      "sha256": "7d4fda5db175594ec789818c5f0056d2fd8b2cd38b364cf2487b835c9c09184e"
+    },
+    {
+      "bytes": 10046,
+      "path": "dns-stigmergy/scripts/beacon.py",
+      "sha256": "716eabc21ed79ff48564f26fe17aeb6ccdcf08416de69c3d196b7e0255b055d0"
+    },
+    {
+      "bytes": 6224,
+      "path": "dns-stigmergy/tests/test_beacon.py",
+      "sha256": "c48017815faced7e08cf62406b3cbd5153c06cdf5b84ca516c8fc76e8957a64f"
+    }
+  ],
+  "generated": "2026-12-13T00:00:00Z",
+  "skill": "dns-stigmergy",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "12/12 OK"
+  },
+  "version": "0.1.0",
+  "zip": {
+    "bytes": 10527,
+    "file": "dns-stigmergy.zip",
+    "sha256": "665f23f04319ff1ae60e2c0676c08f31f8f0a1b2068ee18de41f7fe4523ee61f"
+  }
+}

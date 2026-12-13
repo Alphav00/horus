@@ -36,9 +36,12 @@ Five skills are built and packaged outside this repo, and mirrored under
 - `agent-ontology-graph`
 - `deterministic-code-review`
 
-`skills/LOCK.json` pins the 19 mirrored files and names each external manifest.
-`contracts/check_skill_drift.py` fails on a changed, added or deleted file and
-runs in CI.
+`skills/upstream/` holds the external package's release record: its
+`skills.json` and the five content-addressed manifests. `skills/LOCK.json`
+pins that index, each skill's manifest and every file hash.
+`contracts/check_skill_drift.py` fails on a changed, added, missing or extra
+file, and on a mirror that lags the pinned release. `contracts/test_skill_drift.py`
+covers both cases. CI runs both.
 
 State: 80 tests pass (12, 10, 11, 13, 34). Five bundles and five manifests
 verify. The index has six entries: `master-blok-generator` plus the five. A
@@ -61,10 +64,11 @@ Not uploaded.
 - **Schema lock:** closed in this repo. `schemas/LOCK.json` pins the six
   `*.schema.json` files; `contracts/check_schema_lock.py` fails closed and runs
   in CI. Schemas outside this repo are not covered.
-- **Skill mirror:** closed in this repo. `skills/LOCK.json` pins the 19 files of
-  the five mirrored skills; `contracts/check_skill_drift.py` fails closed and
-  runs in CI. CI cannot see a newer external package; the `--package` mode does
-  that where the package is checked out.
+- **Skill mirror:** closed in this repo. `skills/upstream/` holds the package's
+  index and five manifests; `skills/LOCK.json` pins them and the 19 files.
+  The guard fails on an edited mirror or a lagging file, and its test covers
+  both. CI cannot see a newer package until the record is refreshed; the
+  `--package` mode catches that in the release step.
 - **Package signature:** no detached `.sig` for the skills package. The live
   chart does not ask for one; the stated preflight does.
 - **Cerberus:** not run; the panel is behind Access.
@@ -108,3 +112,8 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   five external manifests) and `contracts/check_skill_drift.py`, with CI job
   `Skill drift`. An edited, added or deleted mirror file now fails CI. The
   Worker is unchanged.
+- `2026-12-13`: Skill drift now compares the mirror to a pinned upstream
+  record (`skills/upstream/skills.json` and five manifests) instead of only
+  local hashes. A mirror one release behind fails and names the file.
+  `contracts/test_skill_drift.py` covers faithful, stale, edited, added,
+  missing and bad-lock cases. No upload; the Worker is unchanged.

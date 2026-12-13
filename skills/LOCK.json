@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
   "source": "lighthouse-skills",
-  "scope": "Every file of the five mirrored lighthouse skills. sha256 is over the file bytes. Each manifest value is the sha256 of the external dist/manifests file that lists the skill.",
+  "scope": "Pinned upstream release: the sha256 of skills/upstream/skills.json, each skill's manifest sha256, and each file's byte count and byte sha256.",
+  "upstream_index": "b78bcb875a92f24096a90c37bd2c9831e50f00d512833bccefb600a6093134cb",
   "skills": [
     {
       "name": "dns-stigmergy",

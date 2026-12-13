@@ -1,0 +1,37 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 5135,
+      "path": "deterministic-code-review/SKILL.md",
+      "sha256": "6018f06a5df727600645287756c0af1993ff4e63eb440c03d896125f1007db8f"
+    },
+    {
+      "bytes": 4301,
+      "path": "deterministic-code-review/assets/review.schema.json",
+      "sha256": "dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b"
+    },
+    {
+      "bytes": 21724,
+      "path": "deterministic-code-review/scripts/review_gate.py",
+      "sha256": "95310edb3ba8fa652be528aeadd17fa3dfb543a46ee3f89628ed233b8f3f1aec"
+    },
+    {
+      "bytes": 11554,
+      "path": "deterministic-code-review/tests/test_review_gate.py",
+      "sha256": "9e2bd32e891667d94e121124ac891fa9321faf59dfab424bef21f636dd5ece6e"
+    }
+  ],
+  "generated": "2026-12-13T00:00:00Z",
+  "skill": "deterministic-code-review",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "34/34 OK"
+  },
+  "version": "0.1.0",
+  "zip": {
+    "bytes": 11063,
+    "file": "deterministic-code-review.zip",
+    "sha256": "0778a7c55b5757c749e68568efef3a1faa1e586a3f062c441cb317d8049b5417"
+  }
+}

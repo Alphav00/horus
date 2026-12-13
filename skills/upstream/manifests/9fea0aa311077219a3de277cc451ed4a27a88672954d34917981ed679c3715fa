@@ -1,0 +1,37 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 6370,
+      "path": "agent-ontology-graph/SKILL.md",
+      "sha256": "526c58ec6b835e8ca47cf08746828dccc155bafeeb819ccaa7771e87443739a4"
+    },
+    {
+      "bytes": 2479,
+      "path": "agent-ontology-graph/assets/graph.schema.json",
+      "sha256": "b63339486f3ca6c25e6bba9fdf2cc579455578fa92b202883f3330d15a4f3c6c"
+    },
+    {
+      "bytes": 9933,
+      "path": "agent-ontology-graph/scripts/signals.py",
+      "sha256": "6448b41f2ff13797c3b6cf4c6eba2b40a76120a58ae79fbf5f6710761436b75f"
+    },
+    {
+      "bytes": 6993,
+      "path": "agent-ontology-graph/tests/test_signals.py",
+      "sha256": "80d46458f89c71631fa04f4ae830d8d1e8eaf1ac74e20eac7d33a65bfd54a744"
+    }
+  ],
+  "generated": "2026-12-13T00:00:00Z",
+  "skill": "agent-ontology-graph",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "13/13 OK"
+  },
+  "version": "0.1.0",
+  "zip": {
+    "bytes": 8063,
+    "file": "agent-ontology-graph.zip",
+    "sha256": "02e004d7bb9a6115a9aa9afbb1212882c3ae2fd5038d9b400e4765b8debdb128"
+  }
+}

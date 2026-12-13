@@ -1,0 +1,37 @@
+{
+  "base": "https://horus.pathofphi.com",
+  "files": [
+    {
+      "bytes": 3976,
+      "path": "agent-of-phi/SKILL.md",
+      "sha256": "8f3603b763eb0757daed03053efe2b2164133a84003f96c67592b1a404427cde"
+    },
+    {
+      "bytes": 3352,
+      "path": "agent-of-phi/assets/assignment.schema.json",
+      "sha256": "74b977abdb0bbfbad0a075a5159a003339f2baf17e3f336d059985a3f3bb728f"
+    },
+    {
+      "bytes": 7764,
+      "path": "agent-of-phi/scripts/assign.py",
+      "sha256": "44b42e8ebf4f511699278502419b39daf6c56bffc556484c1d3b7db5f5bfd29f"
+    },
+    {
+      "bytes": 4858,
+      "path": "agent-of-phi/tests/test_assign.py",
+      "sha256": "5280f7e4e585c6e06f358b12222cb80bc1acb4e6e5868cb183a2219a957f64cb"
+    }
+  ],
+  "generated": "2026-12-13T00:00:00Z",
+  "skill": "agent-of-phi",
+  "validator": {
+    "bundle_mode": "FAILURES: 0",
+    "unit_tests": "10/10 OK"
+  },
+  "version": "0.1.0",
+  "zip": {
+    "bytes": 6485,
+    "file": "agent-of-phi.zip",
+    "sha256": "1d1886a1273eb4dafa613676179d3e56e1866b8181f0be008845234934f7a331"
+  }
+}

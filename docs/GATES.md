@@ -73,45 +73,56 @@ Owner: release owner.
 
 ### Current state
 
-`skills/LOCK.json` pins all 19 files of the five mirrored lighthouse skills:
-`dns-stigmergy`, `agent-of-phi`, `golden-ratio-context`,
-`agent-ontology-graph` and `deterministic-code-review`. For each file it records
-the byte count and byte sha256. For each skill it records the sha256 of the
-external `dist/manifests/<sha>` file that lists those bytes.
-`contracts/check_skill_drift.py` fails closed on a missing folder, a missing
-file, an extra file, a changed byte hash, an unknown skill or a malformed lock.
-CI runs it on every push and pull request to `main`.
+The five mirrored skills are checked against a pinned copy of the external
+package's release record, not against hashes of the mirror itself:
 
-CI cannot see a newer external package: the package is not in this repo. The
-check proves the mirror matches the external record, not that the record is
-current.
+- `skills/upstream/skills.json` is a byte copy of the package `dist/skills.json`.
+- `skills/upstream/manifests/<sha256>` are byte copies of the five package
+  manifests: `dns-stigmergy`, `agent-of-phi`, `golden-ratio-context`,
+  `agent-ontology-graph` and `deterministic-code-review`.
+- `skills/LOCK.json` records the index sha256, each skill's manifest sha256 and
+  each file's byte count and sha256.
+
+`contracts/check_skill_drift.py` verifies the index and manifest bytes, the
+manifest file lists and the 19 mirrored files. An edited, added, missing or
+extra file fails. A mirror that lags the pinned release also fails, with the
+skill and file named. `contracts/test_skill_drift.py` proves the faithful and
+stale cases, plus edited, added, missing and bad-lock cases. CI runs both.
+
+The pinned record is a snapshot. CI cannot see a newer package until the record
+is refreshed, and the refresh needs the package tree.
 
 ### Inputs
 
 - External package: `lighthouse-skills/` next to this repo, or a checkout of it.
 - External index: `dist/skills.json`.
 - External manifests: `dist/manifests/<sha256>`.
-- Lock path: `skills/LOCK.json`.
+- Pinned record: `skills/upstream/`.
+- Lock: `skills/LOCK.json`.
 - Guard: `contracts/check_skill_drift.py`.
+- Tests: `contracts/test_skill_drift.py`.
 
 ### Steps
 
 1. Rebuild the external package and run its tests.
 2. Where the package is checked out, run
    `python3 contracts/check_skill_drift.py --package ../lighthouse-skills`.
-   It fails when the package, its manifests and the lock disagree.
-3. Refresh the lock from the package:
+   It fails when the package, its manifests and the pinned record disagree.
+3. Refresh the record and the lock:
    `python3 contracts/check_skill_drift.py --package ../lighthouse-skills --write`.
-   Review the diff: it names every changed file.
+   Review the diff. It names every changed file and manifest.
 4. Copy the five skill folders into `skills/`, then run
-   `python3 contracts/check_skill_drift.py --package ../lighthouse-skills`. It
-   must pass.
-5. CI: done. Job `skill-drift` in `.github/workflows/ci.yml` runs the guard.
+   `python3 contracts/check_skill_drift.py` and
+   `python3 -m unittest contracts/test_skill_drift.py -v`. Both must pass.
+5. CI: done. Job `skill-drift` runs the guard and the test.
+6. Open: run the `--package` check in the release step, so a new build cannot
+   sit unrefreshed.
 
 ### Done when
 
-The guard passes on `main`, and an edited, added or deleted mirror file makes
-it fail.
+The guard and test pass on `main`; an upstream advance, an edited file, an
+added file and a missing file each fail, and the stale case names the skill and
+file.
 
 Owner: release owner. No upload.
 
