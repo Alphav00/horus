@@ -66,6 +66,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check schemas/LOCK.json
         run: python3 contracts/check_schema_lock.py
+      - name: Schema lock fixtures (changed, missing, unlocked)
+        run: python3 -m unittest contracts/test_schema_lock.py -v
 
   skill-drift:
     name: Skill drift
