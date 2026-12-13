@@ -1,7 +1,8 @@
-"""Shared fixtures for the install-trace signing tests.
+"""Shared test keys for signed install traces.
 
-The tests run with the skill's pytest.ini, which puts the skill root on
-sys.path. The subprocess tests also need ``scripts/`` on PYTHONPATH.
+The writer fails closed when no key is configured. These fixtures provide a
+generated key pair for the test run and set the same environment variables a
+deployment uses, so the tests exercise the real key-source path.
 """
 
 from __future__ import annotations
@@ -12,46 +13,48 @@ import sys
 
 import pytest
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS))
 os.environ["PYTHONPATH"] = str(SCRIPTS) + os.pathsep + os.environ.get("PYTHONPATH", "")
 
-from install_trace import Ed25519Keyring, Ed25519Signer  # noqa: E402
 
-
-@pytest.fixture()
-def signer() -> Ed25519Signer:
-    return Ed25519Signer.generate("test-key")
-
-
-@pytest.fixture()
-def keyring(signer: Ed25519Signer) -> Ed25519Keyring:
-    return Ed25519Keyring({"test-key": signer.public_key})
-
-
-@pytest.fixture()
-def key_file(tmp_path: Path, signer: Ed25519Signer) -> Path:
-    path = tmp_path / "trace-signing-key.pem"
-    path.write_bytes(
-        signer._private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
+def _pem_private(key: Ed25519PrivateKey) -> bytes:
+    return key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
     )
-    return path
 
 
-@pytest.fixture()
-def keyring_dir(tmp_path: Path, signer: Ed25519Signer) -> Path:
-    path = tmp_path / "public-keys"
-    path.mkdir()
-    (path / "test-key.pub").write_bytes(
-        signer.public_key.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
+def _pem_public(key: Ed25519PrivateKey) -> bytes:
+    return key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    return path
+
+
+@pytest.fixture(scope="session")
+def trace_keys(tmp_path_factory: pytest.TempPathFactory) -> dict[str, object]:
+    root = tmp_path_factory.mktemp("trace-keys")
+    key_id = "test-key"
+    private = Ed25519PrivateKey.generate()
+    private_path = root / "signing-key.pem"
+    private_path.write_bytes(_pem_private(private))
+    public_dir = root / "public-keys"
+    public_dir.mkdir()
+    (public_dir / f"{key_id}.pub").write_bytes(_pem_public(private))
+    return {
+        "key_id": key_id,
+        "private_key": private,
+        "private_path": private_path,
+        "public_dir": public_dir,
+    }
+
+
+@pytest.fixture(autouse=True)
+def trace_signing_env(monkeypatch: pytest.MonkeyPatch, trace_keys: dict[str, object]) -> None:
+    monkeypatch.setenv("HORUS_TRACE_SIGNING_KEY", str(trace_keys["private_path"]))
+    monkeypatch.setenv("HORUS_TRACE_KEY_ID", str(trace_keys["key_id"]))
+    monkeypatch.setenv("HORUS_TRACE_PUBLIC_KEYS", str(trace_keys["public_dir"]))

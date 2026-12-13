@@ -385,9 +385,7 @@ def main(path):
         if anchor.get("writable_by") != []:
             errs.append(f"anchors.{name}.writable_by must be []")
 
-    governing = {
-        key: value for key, value in contract.items() if key != "non_governing_notes"
-    }
+    governing = {key: value for key, value in contract.items() if key != "non_governing_notes"}
     dump = yaml.safe_dump(governing)
     for token in EXCLUDED:
         if token in dump:
@@ -407,9 +405,7 @@ def main(path):
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
-    target = (
-        sys.argv[1]
-        if len(sys.argv) > 1
-        else os.path.join(here, "..", "references", "graph-contract.yaml")
+    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        here, "..", "references", "graph-contract.yaml"
     )
     sys.exit(main(target))
