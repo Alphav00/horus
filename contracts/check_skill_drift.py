@@ -1,25 +1,38 @@
 #!/usr/bin/env python3
-"""Skill mirror drift guard: skills/ must match the external package record.
+"""Skill mirror drift guard: skills/ must match the pinned upstream package.
 
 The five lighthouse skills are built outside this repo and mirrored under
-skills/ so CI can run their suites.  skills/LOCK.json records, for each
-mirrored file, its path under the skill folder, its byte count and its byte
-sha256.  Each skill also names the sha256 of the external manifest that listed
-its files, in the package's dist/manifests/ folder.
+skills/ so CI can run their suites.  The package tree is not in this repo.  Its
+release record is copied here by an explicit refresh, under skills/upstream/:
+
+  skills/upstream/skills.json       byte copy of the package dist/skills.json
+  skills/upstream/manifests/<sha>   byte copies of the five dist manifests
+
+skills/LOCK.json names the sha256 of the upstream index, each skill's manifest
+sha256, and each file's byte count and sha256.  CI checks four things without
+the package tree:
+
+  1. the upstream index bytes hash to the lock's upstream_index;
+  2. each upstream manifest bytes hash to its file name;
+  3. each manifest file list matches the lock;
+  4. every file under skills/<name>/ matches the lock.
+
+So an edited, added, missing or extra mirror file fails.  So does a mirror that
+lags the pinned upstream release, and the message names the skill and file.
 
 Usage:
-  python3 contracts/check_skill_drift.py                        check skills/LOCK.json
-  python3 contracts/check_skill_drift.py --lock P               check another lock
-  python3 contracts/check_skill_drift.py --package DIR          also check DIR against the lock
-  python3 contracts/check_skill_drift.py --package DIR --write  rewrite the lock from DIR
+  python3 contracts/check_skill_drift.py                          check the repo
+  python3 contracts/check_skill_drift.py --root DIR               check another tree
+  python3 contracts/check_skill_drift.py --package DIR            compare the real package
+  python3 contracts/check_skill_drift.py --package DIR --write    refresh the pinned record
 
-CI runs the first form.  A changed, added or deleted file under skills/<name>/
-fails unless skills/LOCK.json changes in the same commit.
+--package DIR compares a checked-out package against the pinned record.  Use it
+in the release step: it fails when the package is newer.  --write copies the
+package index and manifests into skills/upstream/ and rewrites the lock.  It
+refuses to write when a package file does not match its own manifest.
 
-The external package is not in this repo, so CI cannot see a newer package by
-itself.  Run the --package form where the package is checked out: it fails when
-the package, its dist manifests and the lock disagree.  --write refreshes the
-lock, and it runs only when the package files match their own manifests.
+A new package release is visible to CI only after --write refreshes the pinned
+record.  The refresh procedure is in skills/upstream/README.md.
 
 Exit: 0 pass, 1 a finding, 2 usage error.
 """
@@ -32,7 +45,6 @@ import sys
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_LOCK = ROOT / "skills" / "LOCK.json"
 SKILLS = (
     "dns-stigmergy",
     "agent-of-phi",
@@ -94,14 +106,79 @@ def fail(message: str) -> None:
     raise SystemExit(f"FAIL {message}")
 
 
-def shown_path(path: Path) -> str:
+def shown_path(path: Path, root: Path) -> str:
     try:
-        return path.relative_to(ROOT).as_posix()
+        return path.relative_to(root).as_posix()
     except ValueError:
         return str(path)
 
 
-def load_lock(path: Path) -> dict[str, dict]:
+def diff_maps(
+    got: dict[str, tuple[int, str]],
+    want: dict[str, tuple[int, str]],
+    label: str,
+    got_name: str,
+    want_name: str,
+) -> list[str]:
+    failures: list[str] = []
+    for rel in sorted(set(got) | set(want)):
+        if rel not in want:
+            failures.append(f"{label}{rel}: not in {want_name}")
+        elif rel not in got:
+            failures.append(f"{label}{rel}: not in {got_name}")
+        elif got[rel][0] != want[rel][0]:
+            failures.append(
+                f"{label}{rel}: {got_name} says {got[rel][0]} bytes, {want_name} says {want[rel][0]}"
+            )
+        elif got[rel][1] != want[rel][1]:
+            failures.append(
+                f"{label}{rel}: {got_name} sha256 is {got[rel][1]}, {want_name} says {want[rel][1]}"
+            )
+    return failures
+
+
+def manifest_files(manifest: object, name: str, label: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    """File map from one upstream manifest, or findings."""
+    if not isinstance(manifest, dict):
+        return {}, [f"{label}: manifest must be a JSON object"]
+    failures: list[str] = []
+    if manifest.get("skill") != name:
+        failures.append(f"{label}: 'skill' is not {name!r}")
+    files = manifest.get("files")
+    if not isinstance(files, list) or not files:
+        return {}, failures + [f"{label}: no 'files' list"]
+    out: dict[str, tuple[int, str]] = {}
+    prefix = name + "/"
+    for i, item in enumerate(files):
+        spot = f"{label}: files[{i}]"
+        if not isinstance(item, dict):
+            failures.append(f"{spot}: wants an object")
+            continue
+        raw = item.get("path")
+        if not isinstance(raw, str) or not raw.startswith(prefix):
+            failures.append(f"{spot}.path: must start with {prefix!r}")
+            continue
+        try:
+            rel = rel_path(raw[len(prefix):], spot)
+        except ValueError as exc:
+            failures.append(str(exc))
+            continue
+        size = item.get("bytes")
+        digest = item.get("sha256")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            failures.append(f"{spot}.bytes: wants a non-negative integer")
+            continue
+        if not is_hex64(digest):
+            failures.append(f"{spot}.sha256: wants 64 lowercase hex characters")
+            continue
+        if rel in out:
+            failures.append(f"{spot}.path: {rel} is listed twice")
+            continue
+        out[rel] = (size, digest)
+    return out, failures
+
+
+def load_lock(path: Path) -> tuple[dict[str, dict], str]:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
@@ -112,6 +189,9 @@ def load_lock(path: Path) -> dict[str, dict]:
         fail("lock must be a JSON object")
     if doc.get("schema_version") != 1:
         fail("lock schema_version must be 1")
+    index_sha = doc.get("upstream_index")
+    if not is_hex64(index_sha):
+        fail("lock upstream_index: wants 64 lowercase hex characters")
     entries = doc.get("skills")
     if not isinstance(entries, list) or not entries:
         fail("lock has no 'skills' list")
@@ -151,51 +231,98 @@ def load_lock(path: Path) -> dict[str, dict]:
     missing = [name for name in SKILLS if name not in out]
     if missing:
         fail(f"lock is missing: {', '.join(missing)}")
-    return out
+    return out, index_sha
 
 
-def diff_maps(
-    got: dict[str, tuple[int, str]],
-    want: dict[str, tuple[int, str]],
-    label: str,
-    got_name: str,
-    want_name: str,
-) -> list[str]:
+def check_upstream(root: Path, locked: dict[str, dict], index_sha: str) -> list[str]:
+    """Verify the pinned upstream record, then compare it to the lock."""
     failures: list[str] = []
-    for rel in sorted(set(got) | set(want)):
-        if rel not in want:
-            failures.append(f"{label}{rel}: not in {want_name}")
-        elif rel not in got:
-            failures.append(f"{label}{rel}: not in {got_name}")
-        elif got[rel][0] != want[rel][0]:
-            failures.append(
-                f"{label}{rel}: {got_name} says {got[rel][0]} bytes, {want_name} says {want[rel][0]}"
-            )
-        elif got[rel][1] != want[rel][1]:
-            failures.append(
-                f"{label}{rel}: {got_name} sha256 is {got[rel][1]}, {want_name} says {want[rel][1]}"
-            )
-    return failures
-
-
-def package_manifests(package: Path) -> tuple[dict[str, dict], list[str]]:
-    """Read dist/skills.json and each skill's content-addressed manifest."""
-    failures: list[str] = []
-    found: dict[str, dict] = {}
-    index_path = package / "dist" / "skills.json"
+    base = root / "skills" / "upstream"
+    index_path = base / "skills.json"
     try:
-        index = json.loads(index_path.read_text(encoding="utf-8"))
+        raw = index_path.read_bytes()
     except OSError as exc:
-        return {}, [f"package index unreadable: {exc}"]
+        return [f"skills/upstream/skills.json: unreadable: {exc}"]
+    got_index = sha256_bytes(raw)
+    if got_index != index_sha:
+        failures.append(
+            f"skills/upstream/skills.json: sha256 is {got_index}, lock says {index_sha}"
+        )
+    try:
+        index = json.loads(raw)
     except ValueError as exc:
-        return {}, [f"package index is not JSON: {exc}"]
+        return failures + [f"skills/upstream/skills.json: not JSON: {exc}"]
     entries = index.get("skills") if isinstance(index, dict) else None
     if not isinstance(entries, list):
-        return {}, ["package index has no 'skills' list"]
+        return failures + ["skills/upstream/skills.json: no 'skills' list"]
     by_name: dict[str, dict] = {}
     for item in entries:
         if isinstance(item, dict) and isinstance(item.get("name"), str):
             by_name[item["name"]] = item
+    referenced: set[str] = set()
+    for name in SKILLS:
+        item = by_name.get(name)
+        if item is None:
+            failures.append(f"skills/upstream/skills.json: no entry for {name}")
+            continue
+        url = item.get("manifest")
+        sha = PurePosixPath(url).name if isinstance(url, str) else ""
+        if not is_hex64(sha):
+            failures.append(f"skills/upstream/skills.json: {name}: manifest URL does not end in a sha256")
+            continue
+        referenced.add(sha)
+        if sha != locked[name]["manifest"]:
+            failures.append(
+                f"skills/upstream: {name}: index manifest is {sha}, lock says {locked[name]['manifest']}"
+            )
+        manifest_path = base / "manifests" / sha
+        try:
+            manifest_raw = manifest_path.read_bytes()
+        except OSError as exc:
+            failures.append(f"skills/upstream/manifests/{sha}: unreadable: {exc}")
+            continue
+        got = sha256_bytes(manifest_raw)
+        if got != sha:
+            failures.append(f"skills/upstream/manifests/{sha}: bytes hash to {got}")
+            continue
+        try:
+            manifest = json.loads(manifest_raw)
+        except ValueError as exc:
+            failures.append(f"skills/upstream/manifests/{sha}: not JSON: {exc}")
+            continue
+        listed, problems = manifest_files(manifest, name, f"skills/upstream/manifests/{sha}")
+        failures += problems
+        if listed:
+            failures += diff_maps(listed, locked[name]["files"], f"manifest/{name}/", "manifest", "lock")
+    manifests_dir = base / "manifests"
+    if manifests_dir.is_dir():
+        for path in sorted(manifests_dir.iterdir()):
+            if path.is_file() and path.name not in referenced:
+                failures.append(f"skills/upstream/manifests/{path.name}: not referenced by the index")
+    return failures
+
+
+def package_manifests(package: Path) -> tuple[dict[str, dict], str, list[str]]:
+    """Read dist/skills.json and the five manifests from a package checkout."""
+    index_path = package / "dist" / "skills.json"
+    try:
+        raw = index_path.read_bytes()
+    except OSError as exc:
+        return {}, "", [f"package index unreadable: {exc}"]
+    index_sha = sha256_bytes(raw)
+    try:
+        index = json.loads(raw)
+    except ValueError as exc:
+        return {}, index_sha, [f"package index is not JSON: {exc}"]
+    entries = index.get("skills") if isinstance(index, dict) else None
+    if not isinstance(entries, list):
+        return {}, index_sha, ["package index has no 'skills' list"]
+    by_name: dict[str, dict] = {}
+    for item in entries:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            by_name[item["name"]] = item
+    failures: list[str] = []
+    found: dict[str, dict] = {}
     for name in SKILLS:
         folder = package / name
         if not folder.is_dir():
@@ -206,77 +333,51 @@ def package_manifests(package: Path) -> tuple[dict[str, dict], list[str]]:
             failures.append(f"package/{name}: no entry in dist/skills.json")
             continue
         url = item.get("manifest")
-        manifest_sha = PurePosixPath(url).name if isinstance(url, str) else ""
-        if not is_hex64(manifest_sha):
+        sha = PurePosixPath(url).name if isinstance(url, str) else ""
+        if not is_hex64(sha):
             failures.append(f"package/{name}: manifest URL does not end in a sha256")
             continue
-        manifest_path = package / "dist" / "manifests" / manifest_sha
+        manifest_path = package / "dist" / "manifests" / sha
         try:
-            raw = manifest_path.read_bytes()
+            manifest_raw = manifest_path.read_bytes()
         except OSError as exc:
             failures.append(f"package/{name}: manifest unreadable: {exc}")
             continue
-        if sha256_bytes(raw) != manifest_sha:
-            failures.append(f"package/{name}: manifest bytes do not hash to {manifest_sha}")
+        got = sha256_bytes(manifest_raw)
+        if got != sha:
+            failures.append(f"package/{name}: manifest bytes hash to {got}, not {sha}")
             continue
         try:
-            manifest = json.loads(raw)
+            manifest = json.loads(manifest_raw)
         except ValueError as exc:
             failures.append(f"package/{name}: manifest is not JSON: {exc}")
             continue
-        if not isinstance(manifest, dict) or manifest.get("skill") != name:
-            failures.append(f"package/{name}: manifest 'skill' is not {name!r}")
-            continue
-        files = manifest.get("files")
-        if not isinstance(files, list) or not files:
-            failures.append(f"package/{name}: manifest has no file list")
-            continue
-        listed: dict[str, tuple[int, str]] = {}
-        prefix = name + "/"
-        for j, item2 in enumerate(files):
-            spot = f"package/{name}: files[{j}]"
-            if not isinstance(item2, dict):
-                failures.append(f"{spot}: wants an object")
-                continue
-            raw_name = item2.get("path")
-            if not isinstance(raw_name, str) or not raw_name.startswith(prefix):
-                failures.append(f"{spot}.path: must start with {prefix!r}")
-                continue
-            try:
-                rel = rel_path(raw_name[len(prefix):], spot)
-            except ValueError as exc:
-                failures.append(str(exc))
-                continue
-            size = item2.get("bytes")
-            digest = item2.get("sha256")
-            if not isinstance(size, int) or isinstance(size, bool) or size < 0:
-                failures.append(f"{spot}.bytes: wants a non-negative integer")
-                continue
-            if not is_hex64(digest):
-                failures.append(f"{spot}.sha256: wants 64 lowercase hex characters")
-                continue
-            listed[rel] = (size, digest)
-        if not listed:
-            failures.append(f"package/{name}: manifest lists no usable file")
-            continue
-        found[name] = {"manifest": manifest_sha, "files": listed}
-    return found, failures
+        listed, problems = manifest_files(manifest, name, f"package/{name}: manifest {sha}")
+        failures += problems
+        if listed:
+            found[name] = {"manifest": sha, "files": listed}
+    return found, index_sha, failures
 
 
-def check(lock_path: Path, package: Path | None) -> int:
-    locked = load_lock(lock_path)
-    failures: list[str] = []
+def check(root: Path, lock_path: Path, package: Path | None) -> int:
+    locked, index_sha = load_lock(lock_path)
+    failures = check_upstream(root, locked, index_sha)
     total = 0
     for name in SKILLS:
-        folder = ROOT / "skills" / name
+        folder = root / "skills" / name
         if not folder.is_dir():
             failures.append(f"skills/{name}/: folder is missing")
             continue
         total += len(locked[name]["files"])
         failures += diff_maps(tree_map(folder), locked[name]["files"], f"skills/{name}/", "tree", "lock")
     if package is not None:
-        built, problems = package_manifests(package)
+        built, package_index, problems = package_manifests(package)
         failures += problems
+        if package_index and package_index != index_sha:
+            failures.append(
+                f"package dist/skills.json: sha256 is {package_index}, lock says {index_sha} "
+                "(the package changed; rerun --write)"
+            )
         for name in SKILLS:
             if name not in built:
                 continue
@@ -286,7 +387,7 @@ def check(lock_path: Path, package: Path | None) -> int:
                     f"{locked[name]['manifest']} (the package changed; rerun --write)"
                 )
             failures += diff_maps(
-                built[name]["files"], locked[name]["files"], f"manifest/{name}/", "manifest", "lock"
+                built[name]["files"], locked[name]["files"], f"manifest/{name}/", "package", "lock"
             )
             failures += diff_maps(
                 tree_map(package / name),
@@ -301,12 +402,12 @@ def check(lock_path: Path, package: Path | None) -> int:
         print(f"{len(failures)} skill-drift finding(s)")
         return 1
     note = f"; package {package} is the same" if package is not None else ""
-    print(f"OK {len(SKILLS)} skills, {total} files match {shown_path(lock_path)}{note}")
+    print(f"OK {len(SKILLS)} skills, {total} files match {shown_path(lock_path, root)}{note}")
     return 0
 
 
-def write(package: Path, lock_path: Path) -> int:
-    built, failures = package_manifests(package)
+def write(package: Path, root: Path, lock_path: Path) -> int:
+    built, index_sha, failures = package_manifests(package)
     for name in SKILLS:
         if name in built:
             failures += diff_maps(
@@ -316,19 +417,33 @@ def write(package: Path, lock_path: Path) -> int:
                 "package",
                 "manifest",
             )
+    if len(built) != len(SKILLS):
+        failures.append("package: not all five skills have a usable manifest")
     if failures:
         for line in failures:
             print(f"FAIL {line}")
-        print(f"{len(failures)} finding(s); lock not written")
+        print(f"{len(failures)} finding(s); pinned record not written")
         return 1
+    base = root / "skills" / "upstream"
+    manifests = base / "manifests"
+    manifests.mkdir(parents=True, exist_ok=True)
+    (base / "skills.json").write_bytes((package / "dist" / "skills.json").read_bytes())
+    wanted: set[str] = set()
+    for name in SKILLS:
+        sha = built[name]["manifest"]
+        wanted.add(sha)
+        (manifests / sha).write_bytes((package / "dist" / "manifests" / sha).read_bytes())
+    for path in sorted(manifests.iterdir()):
+        if path.is_file() and path.name not in wanted:
+            path.unlink()
     doc = {
         "schema_version": 1,
         "source": "lighthouse-skills",
         "scope": (
-            "Every file of the five mirrored lighthouse skills. sha256 is over the file bytes. "
-            "Each manifest value is the sha256 of the external dist/manifests file that lists "
-            "the skill."
+            "Pinned upstream release: the sha256 of skills/upstream/skills.json, each skill's "
+            "manifest sha256, and each file's byte count and byte sha256."
         ),
+        "upstream_index": index_sha,
         "skills": [
             {
                 "name": name,
@@ -344,29 +459,33 @@ def write(package: Path, lock_path: Path) -> int:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     lock_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     count = sum(len(built[name]["files"]) for name in SKILLS)
-    print(f"wrote {shown_path(lock_path)}: {len(SKILLS)} skills, {count} files")
-    print("Run the guard without --write to check skills/ against the new lock.")
+    print(f"wrote {shown_path(lock_path, root)} and skills/upstream: {len(SKILLS)} skills, {count} files")
+    print("Copy the five skill folders, then run the guard without --write.")
     return 0
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="check_skill_drift.py",
-        description="Fail when skills/ drifts from skills/LOCK.json or the external package.",
+        description="Fail when skills/ drifts from the pinned upstream package record.",
     )
-    parser.add_argument("--lock", type=Path, default=DEFAULT_LOCK, help="lock file (default: skills/LOCK.json)")
+    parser.add_argument("--root", type=Path, default=ROOT, help="repo root (default: this repo)")
+    parser.add_argument("--lock", type=Path, help="lock file (default: <root>/skills/LOCK.json)")
     parser.add_argument("--package", type=Path, help="external lighthouse-skills package folder")
-    parser.add_argument("--write", action="store_true", help="rewrite the lock from --package")
+    parser.add_argument("--write", action="store_true", help="refresh the pinned record from --package")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code else 0
+    root = args.root.resolve()
+    lock_path = args.lock if args.lock is not None else root / "skills" / "LOCK.json"
     if args.write and args.package is None:
         print("check_skill_drift.py: --write needs --package DIR", file=sys.stderr)
         return 2
+    package = args.package.resolve() if args.package is not None else None
     if args.write:
-        return write(args.package, args.lock)
-    return check(args.lock, args.package)
+        return write(package, root, lock_path)
+    return check(root, lock_path, package)
 
 
 if __name__ == "__main__":
