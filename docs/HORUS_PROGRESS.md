@@ -36,6 +36,10 @@ Five skills are built and packaged outside this repo, and mirrored under
 - `agent-ontology-graph`
 - `deterministic-code-review`
 
+`skills/LOCK.json` pins the 19 mirrored files and names each external manifest.
+`contracts/check_skill_drift.py` fails on a changed, added or deleted file and
+runs in CI.
+
 State: 80 tests pass (12, 10, 11, 13, 34). Five bundles and five manifests
 verify. The index has six entries: `master-blok-generator` plus the five. A
 second build gave identical hashes. The review gate blocks string booleans,
@@ -57,6 +61,10 @@ Not uploaded.
 - **Schema lock:** closed in this repo. `schemas/LOCK.json` pins the six
   `*.schema.json` files; `contracts/check_schema_lock.py` fails closed and runs
   in CI. Schemas outside this repo are not covered.
+- **Skill mirror:** closed in this repo. `skills/LOCK.json` pins the 19 files of
+  the five mirrored skills; `contracts/check_skill_drift.py` fails closed and
+  runs in CI. CI cannot see a newer external package; the `--package` mode does
+  that where the package is checked out.
 - **Package signature:** no detached `.sig` for the skills package. The live
   chart does not ask for one; the stated preflight does.
 - **Cerberus:** not run; the panel is behind Access.
@@ -96,3 +104,7 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   `jsonschema==4.26.0`. `schemas/LOCK.json` and
   `contracts/check_schema_lock.py` added. Five skill sources mirrored under
   `skills/`. Not uploaded; the Worker is unchanged.
+- `2026-12-13`: Skill mirror drift guard added: `skills/LOCK.json` (19 files,
+  five external manifests) and `contracts/check_skill_drift.py`, with CI job
+  `Skill drift`. An edited, added or deleted mirror file now fails CI. The
+  Worker is unchanged.

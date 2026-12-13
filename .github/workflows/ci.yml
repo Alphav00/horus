@@ -66,3 +66,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check schemas/LOCK.json
         run: python3 contracts/check_schema_lock.py
+
+  skill-drift:
+    name: Skill drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check skills/LOCK.json
+        run: python3 contracts/check_skill_drift.py

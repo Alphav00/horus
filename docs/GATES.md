@@ -1,8 +1,8 @@
 # Horus gate runbooks
 
-The exact inputs and steps to close the three open gates: schema lock, package
-signature and Cerberus. These steps were in the PR #12 body. They now live in
-the repo.
+The exact inputs and steps for the four gates: schema lock, skill mirror,
+package signature and Cerberus. These steps were in the PR #12 body. They now
+live in the repo.
 
 - Live state: [`HORUS_PROGRESS.md`](HORUS_PROGRESS.md)
 - Package: five skill bundles and manifests, listed in the external
@@ -16,6 +16,7 @@ release owner's go.
 | Gate | State |
 |---|---|
 | Schema lock | Closed in this repo: `schemas/LOCK.json` and `contracts/check_schema_lock.py` run in CI |
+| Skill mirror | Closed in this repo: `skills/LOCK.json` and `contracts/check_skill_drift.py` run in CI |
 | Package signature | Open: no detached `.sig` for the package |
 | Cerberus | Open: not run; panel behind Cloudflare Access |
 
@@ -67,6 +68,52 @@ are out of scope.
 The guard passes on `main`, and a changed schema makes it fail.
 
 Owner: release owner.
+
+## Skill mirror
+
+### Current state
+
+`skills/LOCK.json` pins all 19 files of the five mirrored lighthouse skills:
+`dns-stigmergy`, `agent-of-phi`, `golden-ratio-context`,
+`agent-ontology-graph` and `deterministic-code-review`. For each file it records
+the byte count and byte sha256. For each skill it records the sha256 of the
+external `dist/manifests/<sha>` file that lists those bytes.
+`contracts/check_skill_drift.py` fails closed on a missing folder, a missing
+file, an extra file, a changed byte hash, an unknown skill or a malformed lock.
+CI runs it on every push and pull request to `main`.
+
+CI cannot see a newer external package: the package is not in this repo. The
+check proves the mirror matches the external record, not that the record is
+current.
+
+### Inputs
+
+- External package: `lighthouse-skills/` next to this repo, or a checkout of it.
+- External index: `dist/skills.json`.
+- External manifests: `dist/manifests/<sha256>`.
+- Lock path: `skills/LOCK.json`.
+- Guard: `contracts/check_skill_drift.py`.
+
+### Steps
+
+1. Rebuild the external package and run its tests.
+2. Where the package is checked out, run
+   `python3 contracts/check_skill_drift.py --package ../lighthouse-skills`.
+   It fails when the package, its manifests and the lock disagree.
+3. Refresh the lock from the package:
+   `python3 contracts/check_skill_drift.py --package ../lighthouse-skills --write`.
+   Review the diff: it names every changed file.
+4. Copy the five skill folders into `skills/`, then run
+   `python3 contracts/check_skill_drift.py --package ../lighthouse-skills`. It
+   must pass.
+5. CI: done. Job `skill-drift` in `.github/workflows/ci.yml` runs the guard.
+
+### Done when
+
+The guard passes on `main`, and an edited, added or deleted mirror file makes
+it fail.
+
+Owner: release owner. No upload.
 
 ## Package signature
 
