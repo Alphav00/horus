@@ -42,14 +42,18 @@ class SchemaLockTest(unittest.TestCase):
         path.write_bytes(body)
         return path
 
-    def write_lock(self, paths: list[Path]) -> None:
-        entries = [
-            {"path": path.relative_to(self.root).as_posix(), "sha256": digest(path.read_bytes())}
-            for path in paths
-        ]
+    def write_entries(self, entries: list[dict]) -> None:
         (self.root / "schemas" / "LOCK.json").write_text(
             json.dumps({"schema_version": 1, "scope": "test", "locked": entries}, indent=2) + "\n",
             encoding="utf-8",
+        )
+
+    def write_lock(self, paths: list[Path]) -> None:
+        self.write_entries(
+            [
+                {"path": path.relative_to(self.root).as_posix(), "sha256": digest(path.read_bytes())}
+                for path in paths
+            ]
         )
 
     def guard(self) -> subprocess.CompletedProcess:
@@ -92,6 +96,21 @@ class SchemaLockTest(unittest.TestCase):
         proc = self.guard()
         self.assert_finding(proc, "schemas/extra.schema.json: no lock entry")
         self.assertNotIn("schemas/locked.schema.json", proc.stdout)
+
+    def test_malformed_lock_fails(self) -> None:
+        (self.root / "schemas" / "LOCK.json").write_text("{not json\n", encoding="utf-8")
+        self.assert_finding(self.guard(), "lock is not JSON")
+
+    def test_duplicate_path_fails(self) -> None:
+        schema = self.write_schema("app.schema.json")
+        self.write_lock([schema, schema])
+        self.assert_finding(self.guard(), "schemas/app.schema.json: listed twice")
+
+    def test_path_outside_repo_fails(self) -> None:
+        self.write_entries([{"path": "../outside.schema.json", "sha256": "0" * 64}])
+        proc = self.guard()
+        self.assert_finding(proc, "../outside.schema.json")
+        self.assertIn("path must", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -63,8 +63,9 @@ Not uploaded.
 - **Chart signature:** K1 verifies; K2 does not, as expected.
 - **Schema lock:** closed in this repo. `schemas/LOCK.json` pins the six
   `*.schema.json` files; `contracts/check_schema_lock.py` fails closed and runs
-  in CI. `contracts/test_schema_lock.py` proves a changed hash, a missing file
-  and an unlocked schema each fail. Schemas outside this repo are not covered.
+  in CI. `contracts/test_schema_lock.py` proves a changed hash, a missing file,
+  an unlocked schema, a malformed lock, a duplicate path and a path outside the
+  repo each fail. Schemas outside this repo are not covered.
 - **Skill mirror:** closed in this repo. `skills/upstream/` holds the package's
   index and five manifests; `skills/LOCK.json` pins them and the 19 files.
   The guard fails on an edited mirror or a lagging file, and its test covers
@@ -122,3 +123,6 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   file and an unlocked schema must each make the guard fail. CI job
   `Schema lock` runs the fixtures after the real guard. No upload; the Worker
   is unchanged.
+- `2026-12-13`: Extended the schema-lock fixtures to the other fail-closed
+  paths: a malformed lock, a duplicate path and a path outside the repo. The
+  same `Schema lock` CI job runs them. No upload; the Worker is unchanged.
