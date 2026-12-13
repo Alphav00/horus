@@ -62,7 +62,7 @@ Not uploaded.
 - **DNS live signature:** unproven; the 12 DNS tests use a local key only.
 
 The exact inputs and close steps for the schema-lock, package-signature and
-Cerberus gates are in the PR body for this branch.
+Cerberus gates are in [`GATES.md`](GATES.md).
 
 ## Forwarding
 
