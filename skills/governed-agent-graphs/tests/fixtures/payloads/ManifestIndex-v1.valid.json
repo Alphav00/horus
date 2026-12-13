@@ -1,0 +1,14 @@
+{
+  "index_version": 7,
+  "released_at": "2026-12-13T09:05:00Z",
+  "pins": [
+    {
+      "skill_id": "horus-skills",
+      "version": "3.1.0",
+      "source_url": "https://publisher.horus.example/bundles/horus-skills-3.1.0.zip",
+      "sha256": "9f2c4b1a7d3e5f6089abcdef0123456789abcdef0123456789abcdef01234567",
+      "byte_count": 5242880
+    }
+  ],
+  "signature": "MEQCIG9a8b7c6d5e4f3021a2b3c4d5e6f70819a2b3c4d5e6f70819a2b3c4d5e6f7081"
+}

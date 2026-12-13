@@ -1,0 +1,14 @@
+{
+  "design_version": "horus/skill-install/v2",
+  "previous_version": "horus/skill-install/v1",
+  "date": "2026-12-13",
+  "author": "horus_release_owner",
+  "change": "Add a signed install trace, an atomic install with rollback, and a signed trace check.",
+  "reason": "The install path left no evidence after a halt and had no rollback after a failed commit.",
+  "failure_it_addresses": "A crash or disk-full left a half-written skill that could load, and a failed install left no trace.",
+  "baseline_install_ids": ["0f7c1a2e-6b3d-4b0e-9d6f-2a1b3c4d5e6f"],
+  "topology_diff": "Add install_trace, atomic_install, and signed_trace. No loop or edge is removed.",
+  "criteria_affected": [1, 2, 3, 8],
+  "approver": "horus_release_owner",
+  "reviewer": "horus_security_reviewer"
+}

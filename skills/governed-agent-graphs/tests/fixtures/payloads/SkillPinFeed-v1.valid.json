@@ -1,0 +1,10 @@
+{
+  "skill_id": "horus-skills",
+  "version": "3.1.0",
+  "source_url": "https://publisher.horus.example/bundles/horus-skills-3.1.0.zip",
+  "sha256": "9f2c4b1a7d3e5f6089abcdef0123456789abcdef0123456789abcdef01234567",
+  "byte_count": 5242880,
+  "manifest_version": 3,
+  "published_at": "2026-12-13T09:00:00Z",
+  "signature": "MEUCIQDf7c0f6a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6"
+}
