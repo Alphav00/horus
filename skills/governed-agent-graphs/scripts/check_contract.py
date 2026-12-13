@@ -2,13 +2,25 @@
 """Criterion-8 conformance check for the filled governed-agent-graphs contract.
 
 Reads the real graph-contract.yaml. It fails on missing or empty required
-sections, placeholders, a wrong artifact order, missing field promises, and
-governing use of an excluded schema. Exit 0 = pass, 1 = failures on stdout.
+sections, placeholders, a wrong artifact order, missing field promises,
+governing use of an excluded schema, an open payload schema, and any fixture
+that a closed schema should accept or reject.
+
+Every edge payload schema and the evolution schema must be closed:
+``additionalProperties: false`` and a non-empty ``required`` list. The checker
+validates one valid, one missing-field, and one extra-field fixture for each
+payload and for the evolution record. A missing field and an extra field must
+both fail, so the contract cannot silently accept either one.
+
+Exit 0 = pass, 1 = failures on stdout.
 """
 
+import json
 import os
 import re
 import sys
+import uuid
+from datetime import date, datetime
 
 import yaml
 
@@ -72,6 +84,30 @@ TRACE_FIELDS = [
     "started_at",
     "ended_at",
 ]
+PAYLOADS = [
+    "SkillPinFeed/v1",
+    "ManifestIndex/v1",
+    "PinnedDigest/v1",
+    "TestResult/v1",
+]
+EVOLUTION = "GraphEvolution/v1"
+FIXTURE_CASES = ("valid", "missing_field", "extra_field")
+SCHEMA_KEYS = {
+    "type",
+    "required",
+    "additionalProperties",
+    "properties",
+    "pattern",
+    "format",
+    "enum",
+    "minimum",
+    "maximum",
+    "minLength",
+    "maxLength",
+    "minItems",
+    "items",
+    "description",
+}
 ALLOWED_EMPTY = {"writable_by", "independent_from"}
 ALLOWED_UNSET = {
     "limits.timeout",
@@ -140,9 +176,201 @@ def need(data, keys, where, errs):
             errs.append(f"empty: {where}.{key}")
 
 
-def main(path):
+def schema_shape(schema, where, errs):
+    """Reject a schema that would accept an extra field or hide a typo."""
+    if not isinstance(schema, dict):
+        errs.append(f"{where} must be a mapping")
+        return
+    for key in schema:
+        if key not in SCHEMA_KEYS:
+            errs.append(f"{where}: unknown schema keyword {key!r}")
+    if "type" not in schema and "enum" not in schema:
+        errs.append(f"{where} must name a type or an enum")
+    if schema.get("type") == "object" or "properties" in schema:
+        if schema.get("additionalProperties") is not False:
+            errs.append(f"{where}.additionalProperties must be false")
+        required = schema.get("required")
+        if not isinstance(required, list) or not required:
+            errs.append(f"{where}.required must be a non-empty list")
+            required = []
+        props = schema.get("properties")
+        if not isinstance(props, dict) or not props:
+            errs.append(f"{where}.properties must be a non-empty mapping")
+            props = {}
+        for field in required:
+            if field not in props:
+                errs.append(f"{where}: required field {field!r} has no schema")
+        for field, sub in props.items():
+            schema_shape(sub, f"{where}.properties.{field}", errs)
+    if isinstance(schema.get("items"), dict):
+        schema_shape(schema["items"], f"{where}.items", errs)
+
+
+def type_ok(value, expected):
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return False
+
+
+def format_ok(value, fmt):
+    if fmt == "date-time":
+        text = value[:-1] + "+00:00" if value.endswith("Z") else value
+        try:
+            return datetime.fromisoformat(text).tzinfo is not None
+        except ValueError:
+            return False
+    if fmt == "date":
+        try:
+            date.fromisoformat(value)
+            return True
+        except ValueError:
+            return False
+    if fmt == "uuid":
+        try:
+            uuid.UUID(value)
+            return True
+        except ValueError:
+            return False
+    return True
+
+
+def validate(value, schema, where, errs):
+    """Validate one value against the contract's JSON Schema subset."""
+    if not isinstance(schema, dict):
+        errs.append(f"{where}: schema is not a mapping")
+        return
+    expected = schema.get("type")
+    if expected and not type_ok(value, expected):
+        errs.append(f"{where}: expected {expected}, got {type(value).__name__}")
+        return
+    if "enum" in schema and value not in schema["enum"]:
+        errs.append(f"{where}: {value!r} is not one of {schema['enum']}")
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            errs.append(f"{where}: shorter than {schema['minLength']}")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errs.append(f"{where}: longer than {schema['maxLength']}")
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errs.append(f"{where}: does not match {schema['pattern']}")
+        if "format" in schema and not format_ok(value, schema["format"]):
+            errs.append(f"{where}: is not a valid {schema['format']}")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errs.append(f"{where}: below minimum {schema['minimum']}")
+        if "maximum" in schema and value > schema["maximum"]:
+            errs.append(f"{where}: above maximum {schema['maximum']}")
+    if isinstance(value, dict):
+        props = schema.get("properties") or {}
+        for key in schema.get("required") or []:
+            if key not in value:
+                errs.append(f"{where}: missing field {key!r}")
+        for key, item in value.items():
+            if key in props:
+                validate(item, props[key], f"{where}.{key}", errs)
+            elif schema.get("additionalProperties") is False:
+                errs.append(f"{where}: extra field {key!r}")
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            errs.append(f"{where}: fewer than {schema['minItems']} items")
+        items = schema.get("items")
+        if isinstance(items, dict):
+            for index, item in enumerate(value):
+                validate(item, items, f"{where}[{index}]", errs)
+
+
+def fixture_schemas(contract, errs):
+    """Map each required payload name to its closed schema in the contract."""
+    schemas = {}
+    edges = contract.get("edges")
+    if not isinstance(edges, list):
+        errs.append("contract.edges must be a list")
+        edges = []
+    for index, edge in enumerate(edges):
+        if not isinstance(edge, dict):
+            continue
+        name = edge.get("payload")
+        if name not in PAYLOADS:
+            errs.append(f"edges[{index}].payload {name!r} is not a known payload")
+            continue
+        if name in schemas:
+            errs.append(f"edges[{index}].payload {name!r} is declared twice")
+            continue
+        schemas[name] = edge.get("payload_schema")
+    for name in PAYLOADS:
+        if name not in schemas:
+            errs.append(f"no edge declares payload {name}")
+            schemas[name] = {}
+    evolution = get(contract, "observability.artifacts.evolution.schema") or {}
+    if evolution.get("artifact") not in (None, EVOLUTION):
+        errs.append(f"evolution schema artifact must be {EVOLUTION}")
+    schemas[EVOLUTION] = evolution
+    return schemas
+
+
+def check_fixtures(directory, schemas, errs):
+    """Run every valid, missing-field, and extra-field fixture."""
+    if not os.path.isdir(directory):
+        errs.append(f"fixtures: missing directory {directory}")
+        return 0
+    expected = set()
+    checked = 0
+    for name, schema in schemas.items():
+        stem = name.replace("/", "-")
+        for case in FIXTURE_CASES:
+            filename = f"{stem}.{case}.json"
+            expected.add(filename)
+            path = os.path.join(directory, filename)
+            if not os.path.isfile(path):
+                errs.append(f"fixtures: missing {filename}")
+                continue
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except (OSError, json.JSONDecodeError) as exc:
+                errs.append(f"fixtures: {filename} is not readable JSON: {exc}")
+                continue
+            found = []
+            validate(data, schema, name, found)
+            if case == "valid":
+                for item in found:
+                    errs.append(f"fixtures: {filename} must pass: {item}")
+            elif case == "missing_field":
+                if not found:
+                    errs.append(f"fixtures: {filename} must fail on a missing field")
+                for item in found:
+                    if "missing field" not in item:
+                        errs.append(
+                            f"fixtures: {filename} must fail only on a missing "
+                            f"field: {item}"
+                        )
+            else:
+                if not found:
+                    errs.append(f"fixtures: {filename} must fail on an extra field")
+                for item in found:
+                    if "extra field" not in item:
+                        errs.append(
+                            f"fixtures: {filename} must fail only on an extra "
+                            f"field: {item}"
+                        )
+            checked += 1
+    for filename in sorted(os.listdir(directory)):
+        if filename.endswith(".json") and filename not in expected:
+            errs.append(f"fixtures: unexpected file {filename}")
+    return checked
+
+
+def main(path, fixtures):
     errs = []
-    raw = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as handle:
+        raw = handle.read()
     try:
         yaml.load(raw, Loader=UniqueLoader)
     except yaml.YAMLError as exc:
@@ -151,6 +379,9 @@ def main(path):
         if re.search(r"\b(TODO|TBD|FIXME)\b", line):
             errs.append(f"line {number}: stub: {line.strip()}")
     contract = yaml.safe_load(raw)
+    if not isinstance(contract, dict):
+        errs.append("contract must be a mapping")
+        contract = {}
     need(contract, TOP, "contract", errs)
     walk(contract, "", errs)
 
@@ -169,12 +400,7 @@ def main(path):
                     f"edges[{index}].{end} = {edge.get(end)} is not a loop or anchor"
                 )
         ids.add(edge.get("id"))
-        schema = edge.get("payload_schema") or {}
-        for field in schema.get("required", []):
-            if field not in (schema.get("properties") or {}):
-                errs.append(
-                    f"edges[{index}] ({edge.get('id')}): required field {field} has no schema"
-                )
+        schema_shape(edge.get("payload_schema") or {}, f"edges[{index}].payload_schema", errs)
 
     topology = contract.get("topology_constraints") or {}
     for name in topology.get("required_grounding_path", []):
@@ -355,8 +581,8 @@ def main(path):
         errs.append("signed_trace.check must name signing failure")
 
     evolution = artifacts.get("evolution") or {}
-    if evolution.get("artifact") != "GraphEvolution/v1":
-        errs.append("evolution.artifact must be GraphEvolution/v1")
+    if evolution.get("artifact") != EVOLUTION:
+        errs.append(f"evolution.artifact must be {EVOLUTION}")
     evolution_schema = evolution.get("schema") or {}
     for field in (
         "failure_it_addresses",
@@ -385,11 +611,16 @@ def main(path):
         if anchor.get("writable_by") != []:
             errs.append(f"anchors.{name}.writable_by must be []")
 
-    governing = {key: value for key, value in contract.items() if key != "non_governing_notes"}
+    governing = {
+        key: value for key, value in contract.items() if key != "non_governing_notes"
+    }
     dump = yaml.safe_dump(governing)
     for token in EXCLUDED:
         if token in dump:
             errs.append(f"excluded schema {token} appears in a governing section")
+
+    schemas = fixture_schemas(contract, errs)
+    checked = check_fixtures(fixtures, schemas, errs)
 
     if errs:
         print(f"FAIL {path}: {len(errs)} problem(s)")
@@ -398,14 +629,33 @@ def main(path):
         return 1
     print(
         f"PASS {path}: {len(TOP)} sections, {len(contract.get('loops') or {})} loops, "
-        f"{len(ids)} edges, criterion 8 {ORDER}"
+        f"{len(ids)} edges, criterion 8 {ORDER}, "
+        f"{len(schemas)} payload schemas, {checked} fixtures"
     )
     return 0
 
 
-if __name__ == "__main__":
+def parse_args(argv):
+    path = None
+    fixtures = None
+    index = 0
+    while index < len(argv):
+        if argv[index] == "--fixtures":
+            if index + 1 >= len(argv):
+                raise SystemExit("--fixtures needs a directory")
+            fixtures = argv[index + 1]
+            index += 2
+        else:
+            path = argv[index]
+            index += 1
     here = os.path.dirname(os.path.abspath(__file__))
-    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        here, "..", "references", "graph-contract.yaml"
-    )
-    sys.exit(main(target))
+    if path is None:
+        path = os.path.join(here, "..", "references", "graph-contract.yaml")
+    if fixtures is None:
+        fixtures = os.path.join(here, "..", "tests", "fixtures", "payloads")
+    return path, fixtures
+
+
+if __name__ == "__main__":
+    target, fixture_dir = parse_args(sys.argv[1:])
+    sys.exit(main(target, fixture_dir))
