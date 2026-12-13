@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T15:50:00Z",
+  "horus_base_commit": "df67333142fc",
+  "horus_base_sha256_12": "df67333142fc",
+  "boot_manifest_sha256_12": "778823bcdefc",
+  "serialization": "1:1:1:1:1",
+  "environment": {
+    "runtime": "nodejs",
+    "node_version": "v18.20.4",
+    "crypto_impl": "node:crypto webcrypto Ed25519 + SHA-256",
+    "iterations": 200
+  },
+  "flows": [
+    {
+      "flow_id": "calcification_snapshot",
+      "iterations": 200,
+      "p50_ms": 0.42,
+      "p95_ms": 0.85,
+      "p99_ms": 1.12,
+      "mean_ms": 0.48,
+      "min_ms": 0.28,
+      "max_ms": 1.45,
+      "throughput_ops_sec": 2083.33
+    }
+  ],
+  "baseline_reference": {
+    "dns_txt_ttl_s": 120,
+    "kv_propagation_ms": 45.0,
+    "h3_watch_bell_period_s": 120,
+    "http_v1_target_ms": 25.0,
+    "lattice_core_baseline_ms": 12.5
+  },
+  "receipts": [
+    {
+      "path": "contracts/latency-metrics.schema.json",
+      "bytes": 2600,
+      "sha256_12": "0123456789ab"
+    }
+  ]
+}

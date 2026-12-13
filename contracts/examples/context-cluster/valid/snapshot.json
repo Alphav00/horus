@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "cluster_id": "cls_0123456789abcdef",
+  "epoch_seq": 1381,
+  "serialization": "1:1:1:1:1",
+  "artifact_path": "/v1/artifacts/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.json",
+  "manifest_path": "/v1/manifests/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "artifact_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "manifest_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "sha256_12": "9f86d081884c",
+  "ed25519_sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "pubkey_b64u": "AciYMFttRIHN48YlxPcFHkWd8YsGu_zSuTmrvttHMGs",
+  "anti_drift": {
+    "max_skew_s": 300,
+    "immutable": true,
+    "canonical_json": true,
+    "drift_detected": false,
+    "lock_sha256_12": "c1aea71454a3"
+  },
+  "nodes": [
+    {
+      "node_id": "worker/src/stigmergic.js",
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "sha256_12": "9f86d081884c",
+      "bytes": 4096
+    }
+  ],
+  "receipt_id": "rcpt_abcdef012345",
+  "created_at": 1797176650
+}
