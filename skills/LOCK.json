@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "source": "lighthouse-skills",
+  "scope": "Every file of the five mirrored lighthouse skills. sha256 is over the file bytes. Each manifest value is the sha256 of the external dist/manifests file that lists the skill.",
+  "skills": [
+    {
+      "name": "dns-stigmergy",
+      "manifest": "2d9d92a8586fb437ad0772af1d35991e1c372fc170cd340240167b9c5b4b0011",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 4617,
+          "sha256": "da49830c894f92125091b168afb258193b9693f1524f8ba32268e74d422c6751"
+        },
+        {
+          "path": "references/protocol.md",
+          "bytes": 4967,
+          "sha256": "7d4fda5db175594ec789818c5f0056d2fd8b2cd38b364cf2487b835c9c09184e"
+        },
+        {
+          "path": "scripts/beacon.py",
+          "bytes": 10046,
+          "sha256": "716eabc21ed79ff48564f26fe17aeb6ccdcf08416de69c3d196b7e0255b055d0"
+        },
+        {
+          "path": "tests/test_beacon.py",
+          "bytes": 6224,
+          "sha256": "c48017815faced7e08cf62406b3cbd5153c06cdf5b84ca516c8fc76e8957a64f"
+        }
+      ]
+    },
+    {
+      "name": "agent-of-phi",
+      "manifest": "f22d1509464e9f57f2887697d42d3aa72c7658cf00c55dbbc18ebe23b890159b",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 3976,
+          "sha256": "8f3603b763eb0757daed03053efe2b2164133a84003f96c67592b1a404427cde"
+        },
+        {
+          "path": "assets/assignment.schema.json",
+          "bytes": 3352,
+          "sha256": "74b977abdb0bbfbad0a075a5159a003339f2baf17e3f336d059985a3f3bb728f"
+        },
+        {
+          "path": "scripts/assign.py",
+          "bytes": 7764,
+          "sha256": "44b42e8ebf4f511699278502419b39daf6c56bffc556484c1d3b7db5f5bfd29f"
+        },
+        {
+          "path": "tests/test_assign.py",
+          "bytes": 4858,
+          "sha256": "5280f7e4e585c6e06f358b12222cb80bc1acb4e6e5868cb183a2219a957f64cb"
+        }
+      ]
+    },
+    {
+      "name": "golden-ratio-context",
+      "manifest": "0f3d7bc19bb1e4e78c6841c648ab2a24e0d4bfc5ab103e8417b15a518d3717e8",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 4568,
+          "sha256": "4f896d5fe57e956432b3808ad9ede2587e135a92975027e03ec1a822d8e8c8f1"
+        },
+        {
+          "path": "scripts/tune.py",
+          "bytes": 7672,
+          "sha256": "93a386987d328aa02a44f66bcc75f30f4a25a8662988981a771a0a82fb749882"
+        },
+        {
+          "path": "tests/test_tune.py",
+          "bytes": 4704,
+          "sha256": "de06d0995376a7f86a0ae02613f09bc78cf0447b220346c323484255361a45e4"
+        }
+      ]
+    },
+    {
+      "name": "agent-ontology-graph",
+      "manifest": "9fea0aa311077219a3de277cc451ed4a27a88672954d34917981ed679c3715fa",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 6370,
+          "sha256": "526c58ec6b835e8ca47cf08746828dccc155bafeeb819ccaa7771e87443739a4"
+        },
+        {
+          "path": "assets/graph.schema.json",
+          "bytes": 2479,
+          "sha256": "b63339486f3ca6c25e6bba9fdf2cc579455578fa92b202883f3330d15a4f3c6c"
+        },
+        {
+          "path": "scripts/signals.py",
+          "bytes": 9933,
+          "sha256": "6448b41f2ff13797c3b6cf4c6eba2b40a76120a58ae79fbf5f6710761436b75f"
+        },
+        {
+          "path": "tests/test_signals.py",
+          "bytes": 6993,
+          "sha256": "80d46458f89c71631fa04f4ae830d8d1e8eaf1ac74e20eac7d33a65bfd54a744"
+        }
+      ]
+    },
+    {
+      "name": "deterministic-code-review",
+      "manifest": "c0c4326a4cf6172a87c6f23412db8acdecdfaad5e1717d0dcc33b19d0fea82a4",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "bytes": 5135,
+          "sha256": "6018f06a5df727600645287756c0af1993ff4e63eb440c03d896125f1007db8f"
+        },
+        {
+          "path": "assets/review.schema.json",
+          "bytes": 4301,
+          "sha256": "dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b"
+        },
+        {
+          "path": "scripts/review_gate.py",
+          "bytes": 21724,
+          "sha256": "95310edb3ba8fa652be528aeadd17fa3dfb543a46ee3f89628ed233b8f3f1aec"
+        },
+        {
+          "path": "tests/test_review_gate.py",
+          "bytes": 11554,
+          "sha256": "9e2bd32e891667d94e121124ac891fa9321faf59dfab424bef21f636dd5ece6e"
+        }
+      ]
+    }
+  ]
+}
