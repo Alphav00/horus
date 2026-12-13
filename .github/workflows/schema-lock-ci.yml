@@ -1,0 +1,34 @@
+name: Schema Lock & Contracts CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema-lock-and-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify schemas/LOCK.json (fail-closed stdlib guard)
+        run: |
+          python3 schemas/verify_lock.py
+          python3 schemas/verify_lock.py --self-test
+      - name: Run ZP-01..06 contract unit tests
+        run: python3 -m unittest contracts/test_zp.py
+      - name: Install schema dependency
+        run: python3 -m pip install --quiet "jsonschema==4.26.0"
+      - name: Run contract schema self-tests
+        run: |
+          python3 contracts/check.py --self-test
+          python3 contracts/check_handshake.py --self-test
+      - name: Diff whitespace check
+        run: git diff --check
