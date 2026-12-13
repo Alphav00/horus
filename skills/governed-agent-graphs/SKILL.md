@@ -26,7 +26,15 @@ Do not add loops for symmetry. Compare every addition with the single-loop basel
 
 ## 3. Write the design graph
 
-Fill `references/graph-contract.yaml`. Then check the eight minimum criteria:
+Write the contract in the shape of `references/graph-contract.yaml`, a filled worked example (the Horus skill-install gate, checked against lattice-edge code). Record each design or bounds change in an evolution file like `references/evolution.yaml`. Then run the checker, which enforces criterion 8 and the edge contract and fails on any `unset`, TODO or placeholder:
+
+```
+python3 scripts/check_contract.py path/to/graph-contract.yaml [--repo <checkout to compare constants>]
+```
+
+CI runs the checker without `--repo`, so it checks shape and placeholders only. Run `--repo` with a lattice-edge checkout to compare the frozen rules and timeouts against the code.
+
+Then check the eight minimum criteria:
 
 1. At least one loop controls, evaluates, audits, or governs agent behavior or an agent artifact.
 2. More than one closed loop, each with controlled variable, reference, measurement, action policy, cadence, authority, and stop/escalation rule.
@@ -52,7 +60,7 @@ Every edge declares: payload or evidence schema, activation condition, authority
 
 ## 6. Run, trace, and compare
 
-Keep three artifacts apart: the design graph (hypothesis), the run graph (evidence of one task or period), and the evolution record (why the design changed, with baselines and topology diff). Trace at least: design version, loop id, cadence, reference version, measurement source, edge id, evidence version, action, authority, verdict, cost. Bound depth, fan-out, retries, tokens, cost, and wall time.
+Keep three artifacts apart: the design graph (hypothesis), the run graph (evidence of one task or period), and the evolution record (why the design changed, with baselines and topology diff). Every field you add states what it guarantees and the failure it prevents. Ideas with no loop, reference owner or measurement source go under `non_governing_notes`, never in the governing sections. Trace at least: design version, loop id, cadence, reference version, measurement source, edge id, evidence version, action, authority, verdict, cost. Bound depth, fan-out, retries, tokens, cost, and wall time.
 
 ## Pitfalls
 

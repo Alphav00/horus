@@ -48,13 +48,14 @@ jobs:
           - golden-ratio-context
           - agent-ontology-graph
           - deterministic-code-review
+          - governed-agent-graphs
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install jsonschema (pinned)
-        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}"
+        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}" "pyyaml==6.0.3"
       - name: Run ${{ matrix.skill }} tests
         run: python3 -m unittest discover -s "skills/${{ matrix.skill }}/tests" -v
 

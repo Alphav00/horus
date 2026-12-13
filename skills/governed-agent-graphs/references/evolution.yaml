@@ -1,0 +1,37 @@
+# Evolution record for horus/skill-install/v1. One entry per change to the design or the bounds.
+# guarantees: a reader can tell which design and which limits a past install ran under.
+# prevents: a trace whose bounds_version or design_version means nothing.
+graph: horus/skill-install/v1
+entries:
+  - design_version: 1
+    bounds_version: 1
+    date: "2026-12-13"
+    source: "lattice-edge PR #312"
+    bounds: { max_files: 512, max_file_bytes: 8388608, max_total_bytes: 67108864, max_zip_entries: 2048 }
+    change: "first filled contract: pin, size and entry bounds, unsafe-entry rule"
+    reason: "Horus bundles were installed without a manifest check"
+    approved_by: horus_release_owner
+  - design_version: 2
+    bounds_version: 1
+    date: "2026-12-13"
+    source: "lattice-edge PRs #319, #321, #323, #324 (main df8dfdf)"
+    bounds: { max_files: 512, max_file_bytes: 8388608, max_total_bytes: 67108864, max_zip_entries: 2048 }
+    change: "adds signed index and DNS beacon anchors, install trace, atomic install, timeouts from code, trace hash chain (proposed), activation and authority_effect on every edge; design_version becomes an integer"
+    reason: "criterion 8: run and evolution artifacts were unset, and two edges lacked activation and authority_effect"
+    approved_by: horus_release_owner
+  - design_version: 3
+    bounds_version: 1
+    date: "2026-12-13"
+    source: "independent review governed-agent-graphs/review.md against main df8dfdf"
+    bounds: { max_files: 512, max_file_bytes: 8388608, max_total_bytes: 67108864, max_zip_entries: 2048 }
+    change: "max_retries 0; edge status; install_trace scope and the 'traces' name gap; atomic_install verified_by narrowed to code reading; key source is HorusTrust.GOLDEN_PUBKEYS (not_verified); trace chain needs an off-device head"
+    reason: "review found claims stronger than the code"
+    approved_by: horus_release_owner
+  - design_version: 4
+    bounds_version: 1
+    date: "2026-12-13"
+    source: "re-review governed-agent-graphs/review.md (APPROVE WITH MINORS), should-fix 6-8"
+    bounds: { max_files: 512, max_file_bytes: 8388608, max_total_bytes: 67108864, max_zip_entries: 2048 }
+    change: "beacon anchor wording and today's range=read; timeout guarantee stated per request; pin_grounds_gate carries the real SignedIndexEntry/v1 shape (sha in URL path); SkillPinFeed/v1 marked proposed"
+    reason: "contract described a pin shape the code does not use"
+    approved_by: horus_release_owner
