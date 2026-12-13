@@ -79,7 +79,7 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   five manifests, six-entry index.
 - `2026-12-13`: Independent audit found review-gate bypasses. Hardened the gate;
   added the `feeds` graph contract; rebuilt. 80 tests.
-- `2026-12-13T12:59:52Z`: Chart seqq 1384 verified under K1. Live index still has
+- `2026-12-13T12:59:52Z`: Chart seq 1384 verified under K1. Live index still has
   one entry. This tracker created.
 - `2026-12-13`: Mission activated; external lighthouse forward sent as message
   `1a26f7df097ecbc2`.
