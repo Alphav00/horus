@@ -1,0 +1,87 @@
+# Horus progress
+
+Mission: **Autopoetic Enlightenment and Agentic Convergence of the Lattice Cluster.**
+
+This file tracks Horus and external lighthouse work in this repo. The
+relationship contract is unconfigured. This file records only the two explicit
+directives: track Horus progress here, and forward external lighthouse work to
+`Gemini@Google.com` from Gmail.
+
+Last checked: `2026-12-13T12:59:52Z`.
+
+## Live Horus
+
+| Item | State |
+|---|---|
+| Chart sequence | `1384` |
+| Expiry | `2026-12-13T13:48:00Z` (raw `1797169680`) |
+| Light | `GpFl3W` |
+| Chart signature | Verified under K1; K2 failed as expected |
+| Chart bytes sha256 | `a622a41210bf4309a603e64b60301695d76bd85588ae242effdc938ed8ac7e6f` |
+| `skills` node | `https://horus.pathofphi.com/skills.json`; status 200; `application/json`; no `sha256` |
+| `library` node sha256 | `134f64141478aba70a830f513753f97dc643bc223cb36d7b2aa498567e4e78e4` |
+| Live `/skills.json` | 1 entry: `master-blok-generator` |
+
+The chart has no `/v1/manifests/<index-hash>` pointer. Discovery uses
+`/skills.json` only. A chart-pointer release needs a new signed chart.
+
+## External lighthouse work
+
+Five skills are built and packaged outside this repo:
+
+- `dns-stigmergy`
+- `agent-of-phi`
+- `golden-ratio-context`
+- `agent-ontology-graph`
+- `deterministic-code-review`
+
+State: 80 tests pass (12, 10, 11, 13, 34). Five bundles and five manifests
+verify. The index has six entries: `master-blok-generator` plus the five. A
+second build gave identical hashes. The review gate blocks string booleans,
+missing files/gates/tests, no-scan requests, unverified receipts and undeclared
+diff paths, including plain and quoted headers. The graph requires `payload`,
+`acceptance` and `failure` on every `feeds` edge. The package has no secrets or
+absolute paths.
+
+The exact bundle and manifest paths are in the external
+`lighthouse-skills/dist/SHIP.md`. The live `/skills.json` is unchanged.
+
+Not uploaded.
+
+## Gates
+
+- **Upload point:** `/skills.json` only. The live chart's `skills` node has no
+  `sha256`; a chart-pointer release needs a new signed chart.
+- **Chart signature:** K1 verifies; K2 does not, as expected.
+- **Schema lock:** no `schemas/LOCK.json` in this checkout; the check cannot
+  pass as stated.
+- **Package signature:** no detached `.sig` for the skills package. The live
+  chart does not ask for one; the stated preflight does.
+- **Cerberus:** not run; the panel is behind Access.
+- **Argus Worker and gate methodology:** open.
+- **DNS live signature:** unproven; the 12 DNS tests use a local key only.
+
+The exact inputs and close steps for the schema-lock, package-signature and
+Cerberus gates are in the PR body for this branch.
+
+## Forwarding
+
+External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
+
+- First package email: message `1a26f547dfe73d47` (stale hashes).
+- Corrected hashes: message `1a26f72c451249da`.
+- Mission activation forward: message `1a26f7df097ecbc2`.
+- PR review dispatch: pending when this branch was written.
+
+## Log
+
+- `2026-12-13`: Five skills built; first package had 56 tests; five bundles,
+  five manifests, six-entry index.
+- `2026-12-13`: Independent audit found review-gate bypasses. Hardened the gate;
+  added the `feeds` graph contract; rebuilt. 80 tests.
+- `2026-12-13T12:59:52Z`: Chart seq 1384 verified under K1. Live index still has
+  one entry. This tracker created.
+- `2026-12-13`: Mission activated; external lighthouse forward sent as message
+  `1a26f7df097ecbc2`.
+- `2026-12-13`: Moved from `lattice-edge/docs` to `Alphav00/horus` on branch
+  `docs/horus-progress`. One-file PR pending.
