@@ -1,0 +1,68 @@
+name: Horus CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horus-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+  JSONSCHEMA_VERSION: "4.26.0"
+
+jobs:
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install jsonschema (pinned)
+        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}"
+      - name: Silas contract self-test
+        run: python3 contracts/check.py --self-test
+      - name: Zero-placeholder gate fixtures
+        run: python3 -m unittest contracts/test_zp.py -v
+
+  skills:
+    name: Skill ${{ matrix.skill }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        skill:
+          - dns-stigmergy
+          - agent-of-phi
+          - golden-ratio-context
+          - agent-ontology-graph
+          - deterministic-code-review
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install jsonschema (pinned)
+        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}"
+      - name: Run ${{ matrix.skill }} tests
+        run: python3 -m unittest discover -s "skills/${{ matrix.skill }}/tests" -v
+
+  schema-lock:
+    name: Schema lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check schemas/LOCK.json
+        run: python3 contracts/check_schema_lock.py

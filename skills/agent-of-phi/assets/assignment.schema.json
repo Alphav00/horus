@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lighthouse-skills/agent-of-phi/assignment.schema.json",
+  "title": "Agent of Phi assignment",
+  "description": "Request and result shapes for the agent-of-phi seat assignment.",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/result" }
+  ],
+  "$defs": {
+    "seat": {
+      "type": "string",
+      "enum": ["Spark", "Auditor", "Weaver"]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "seats", "agents"],
+      "properties": {
+        "task": { "type": "string", "minLength": 1 },
+        "seats": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/seat" }
+        },
+        "required": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/seat" },
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "capabilities"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "symbol": { "type": "string", "minLength": 1 },
+              "capabilities": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "busy": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "last_seats": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["task", "seat"],
+            "properties": {
+              "task": { "type": "string", "minLength": 1 },
+              "seat": { "$ref": "#/$defs/seat" }
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "seats", "unassigned", "rules_checked"],
+      "properties": {
+        "task": { "type": "string", "minLength": 1 },
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seat", "agent", "score", "fit", "independence"],
+            "properties": {
+              "seat": { "$ref": "#/$defs/seat" },
+              "agent": { "type": "string", "minLength": 1 },
+              "score": { "type": "number" },
+              "fit": { "type": "number", "minimum": 0, "maximum": 1 },
+              "independence": { "type": "integer", "enum": [0, 1] }
+            }
+          }
+        },
+        "unassigned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seat", "reason"],
+            "properties": {
+              "seat": { "$ref": "#/$defs/seat" },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "rules_checked": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "horus/review.v1.schema.json",
+  "title": "Deterministic code review request and result",
+  "description": "The request and result shapes for scripts/review_gate.py.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["author", "reviewer", "base_green", "tests", "files", "gates"],
+      "properties": {
+        "author": { "type": "string", "minLength": 1 },
+        "reviewer": { "type": "string", "minLength": 1 },
+        "base_green": { "type": "boolean" },
+        "tests": { "$ref": "#/$defs/tests" },
+        "files": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/file" } },
+        "gates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/gate" } },
+        "diff": { "type": "string" },
+        "diff_files": { "type": "array", "items": { "type": "string" } },
+        "forbidden_hits": { "type": "array", "items": { "$ref": "#/$defs/hit" } },
+        "allow": { "type": "array", "items": { "$ref": "#/$defs/allow" } }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {"required": ["diff"], "properties": {"diff": {"type": "string", "minLength": 1}}},
+            {"required": ["forbidden_hits"], "properties": {"forbidden_hits": {"type": "array", "minItems": 1}}}
+          ]
+        }
+      ]
+    },
+    "tests": {
+      "type": "object",
+      "required": ["command", "ran", "failed", "errors", "ok"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "ran": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0, "default": 0 },
+        "ok": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "bytes", "sha256", "declared", "root"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "declared": { "type": "boolean" },
+        "root": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "gate": {
+      "type": "object",
+      "required": ["name", "ok", "detail"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "ok": { "type": "boolean" },
+        "detail": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "hit": {
+      "type": "object",
+      "required": ["path", "token"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "token": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "allow": {
+      "type": "object",
+      "required": ["path", "token"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "token": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "level", "code", "detail", "evidence"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^H[0-9]+$" },
+        "level": { "enum": ["HIGH", "BLOCK"] },
+        "code": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "evidence": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "type": "object",
+      "required": ["name", "ok", "detail"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "ok": { "type": "boolean" },
+        "detail": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "required": ["verdict", "findings", "checks"],
+      "properties": {
+        "verdict": { "enum": ["PASS", "CHANGES", "BLOCK"] },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+        "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}
