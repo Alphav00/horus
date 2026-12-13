@@ -74,10 +74,11 @@ Not uploaded.
 - **Package signature:** no detached `.sig` for the skills package. The live
   chart does not ask for one; the stated preflight does.
 - **Cerberus:** not run; the panel is behind Access.
-- **Break-glass access:** `tools/horusctl/` is in this repo with 36 tests. It
+- **Break-glass access:** `tools/horusctl/` is in this repo with 43 tests. It
   uses a Cloudflare Access service token for `/converge/mint`, the Cerberus
-  panel and other Access apps. The Service Auth policy and the token are
-  operator actions; not yet recorded here.
+  panel and other Access apps. `drill` mints a pass and verifies it in one
+  step, so the path can be proven in one command. The Service Auth policy and
+  the token are operator actions; not yet recorded here.
 - **Argus Worker and gate methodology:** open.
 - **DNS live signature:** unproven; the 12 DNS tests use a local key only.
 
@@ -136,3 +137,8 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   Redirects and proxies are refused. 36 tests pass. A live `status` read at
   build time returned seq 1393, light GpFl3W (not signature-checked by this
   tool). No Worker change and no upload.
+- `2026-12-13`: Added `drill` to `tools/horusctl/`. One command mints a pass
+  and verifies it, so the break-glass path is proven in one step. The pass is
+  not printed and not written to the audit log; a stale pass fails with a
+  clear message and an audit line with `stage: verify`. 43 tests, including a
+  good pass and a stale one. No Worker change and no upload.
