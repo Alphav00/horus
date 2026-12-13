@@ -1,0 +1,144 @@
+# Horus gate runbooks
+
+The exact inputs and steps to close the three open gates: schema lock, package
+signature and Cerberus. These steps were in the PR #12 body. They now live in
+the repo.
+
+- Live state: [`HORUS_PROGRESS.md`](HORUS_PROGRESS.md)
+- Package: five skill bundles and manifests, listed in the external
+  `lighthouse-skills/dist/SHIP.md`
+- Checked: `2026-12-13`
+
+This file does not upload a bundle and does not change the Worker. Steps that
+touch production are separate releases. Do not merge or deploy without the
+release owner's go.
+
+| Gate | State |
+|---|---|
+| Schema lock | Open: no `schemas/LOCK.json` |
+| Package signature | Open: no detached `.sig` for the package |
+| Cerberus | Open: not run; panel behind Cloudflare Access |
+
+## Schema lock
+
+### Current state
+
+No `schemas/LOCK.json` exists in `Alphav00/horus` or in `lattice-edge`.
+
+`contracts/check.py` pins the Silas contract schema by canonical sha256:
+`e19d763fc33b1c14312dacd2af69f4b39f20e88f80ab886330120c83f67a1900`.
+
+It does not lock the three skill schemas.
+
+### Inputs
+
+- Scope decision: the three skill schemas, or the Horus contracts.
+- Canonical sha256 values today:
+  - `agent-of-phi/assets/assignment.schema.json`:
+    `74b977abdb0bbfbad0a075a5159a003339f2baf17e3f336d059985a3f3bb728f`
+  - `agent-ontology-graph/assets/graph.schema.json`:
+    `b63339486f3ca6c25e6bba9fdf2cc579455578fa92b202883f3330d15a4f3c6c`
+  - `deterministic-code-review/assets/review.schema.json`:
+    `dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b`
+- Lock path: `schemas/LOCK.json`.
+- A guard command that fails closed.
+
+### Steps
+
+1. Choose the scope. Copy the schemas under `schemas/`, or point the lock at
+   the external bundle paths.
+2. Write `schemas/LOCK.json` with `path` and `sha256` for each file.
+3. Add a guard that fails on a missing path or a changed hash.
+4. Run the guard in CI before any bundle is built.
+5. Record the guard output in the release record.
+6. Run the existing checks:
+   - `python3 contracts/check.py --self-test` (needs `jsonschema==4.26.0`)
+   - `python3 -m unittest contracts/test_zp.py`
+   - in `lattice-edge`: `python3 scripts/verify_zp_gate.py`
+
+### Done when
+
+The guard passes on `main`, and a changed schema makes it fail.
+
+Owner: release owner.
+
+## Package signature
+
+### Current state
+
+The chart `.sig` verifies under K1. K2 does not, as expected. The skills
+package has no detached `.sig`. The live chart's `skills` node is a relay to
+`https://horus.pathofphi.com/skills.json` with `expect.status` 200 and
+`expect.content_type` `application/json`. It has no `sha256` and no `sig`
+field (checked `2026-12-13`).
+
+The chart signature is not a package signature.
+
+### Inputs
+
+- Exact canonical bytes to sign: `dist/skills.json`, or a manifest index.
+  Freeze the sha256.
+- Private key slot on bld-golden: `HORUS_ED25519_K1_PEM_B64` or
+  `HORUS_ED25519_K2_PEM_B64`, read from `stack.env.sops`. Never print it.
+- Public keys: `/opt/bld-golden/horus/K1.pub` and `K2.pub`.
+- Output `.sig` path: next to the index, or a stable
+  `/v1/manifests/<sha>.sig` path.
+- A verifier and a discovery field.
+
+### Steps
+
+1. Freeze the canonical bytes. Publish their sha256.
+2. On bld-golden, sign those bytes with Ed25519 K1 or K2. Use the same
+   base64url 86-character format as the chart `.sig`; `signer/horus_signer.py`
+   shows the pattern.
+3. Publish the `.sig` at the stable path.
+4. Add `sha256` and `sig` to the chart's `skills` node, or add a client-side
+   verifier. The current chart has neither.
+5. Update the app to fetch and verify before it stores a bundle.
+6. Record the public key and the signature in the release record.
+
+### Done when
+
+A client fetches the index and the `.sig`, verifies with the public key, and
+refuses a bad signature.
+
+Owner: release owner + signer. Steps 3-5 need a new signed chart and a Worker
+release.
+
+## Cerberus
+
+### Current state
+
+The panel is `https://mcp.pathofphi.com/cerberus`. The chart excludes it and
+lists it as a shoal. Unauthenticated, it answers 302 to Cloudflare Access. The
+panel has Inject, Watch and Judge views.
+
+Not run. No verdict record.
+
+### Inputs
+
+- A Cloudflare Access session or a service token allowed by the Cerberus policy.
+- The target policy or agent name.
+- The review payload:
+  - five skill names
+  - five bundle sha256 values
+  - five manifest sha256 values
+  - the 80-test result
+  - the audit report
+  - `SHIP.md`
+- The expected verdict record.
+
+### Steps
+
+1. Open the panel through Access. Do not follow a 302 to
+   `*.cloudflareaccess.com`; that is out of range.
+2. Select the review target or policy.
+3. Submit the package and audit evidence in Judge.
+4. Record the verdict and the reviewer identity.
+5. Attach the verdict to the release record.
+
+### Done when
+
+The verdict record is attached to the release record, with the reviewer named.
+
+Owner: Chi / release owner. No upload.
