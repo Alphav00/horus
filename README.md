@@ -10,5 +10,7 @@ Private mirror. No keys, tokens or secrets (scanned before push). Deploys still 
 | signer/swarm_read.py | _swarm reader check (spec v0.7 §0–0.2): returns LIVE/STANDBY/STALE/DARK/UNVERIFIED and REJECT_UNVERIFIED → ABORT_STALE → HEAVE_TO. Read-only. Tests: `cd signer && python3 -m unittest test_swarm_read` | written here, 2026-12-09 (SW-1) |
 | contracts/zp-rules.json, contracts/zp.py, worker/src/zp.js | Shared zero-placeholder gate ZP-01..06 for Worker, signer and checker; see contracts/README.md. Not deployed yet | written here, 2026-12-09 |
 | contracts/* | SilasVanceAnswerSet JSON Schema (strict), examples and `check.py`; see contracts/README.md. Not served by the Worker yet | written here, 2026-11-30 |
+| contracts/skill-manifest.schema.json, contracts/check_skill_manifest.py | HorusSkillManifest contract (strict), checker and fixtures; see contracts/README.md. Not served by the Worker yet | written here, 2026-12-13 |
+| skills/governed-agent-graphs/ | Source for the governed-agent-graphs skill: SKILL.md, graph contract, sources. Not bundled or served yet | written here, 2026-12-13 |
 
 Known drift: live code was produced by patching bundles in /opt/bld-golden/horus-src/, not from worker/src. See open issue in the first analysis.

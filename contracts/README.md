@@ -82,3 +82,36 @@ the `_swarm` renewer, which imports the signer module, still starts.
 Every repeat in the table is bounded and whitespace is the ASCII class only, so the gate stays
 linear on large uploads and the Worker (JavaScript) and the signer (Python) give the same verdict.
 `test_rules_have_no_unbounded_repeats_or_unicode_whitespace` enforces both.
+
+## HorusSkillManifest
+
+`skill-manifest.schema.json` (JSON Schema 2020-12) is the install contract for a skill manifest:
+one `files` entry per file in the bundle, each with its relative path, byte count and sha256.
+
+Strict by design:
+
+- closed objects at the root, in `zip` and in each file entry;
+- `files`: 1 to 512 entries; each path is relative, 1 to 512 characters, with no leading or
+  trailing slash, no backslash, no control character, and no empty, `.` or `..` segment;
+- `bytes`: 0 to 8 MiB per file; `sha256`: 64 lowercase hex characters;
+- `uniqueItems` on `files`, but two entries with the same path and different bytes are only
+  caught by `check_skill_manifest.py`, which also enforces the 64 MiB total cap;
+- `skill` is a lowercase slug; `zip.file` is a bundle name with no directory part.
+
+The schema cannot see the bundle. Before install the client checks the downloaded zip against
+the manifest: every listed path appears exactly once, with the promised byte count and sha256,
+no extra file appears, no path is unsafe, and the archive has at most 2048 entries. The
+lattice-edge `SkillManifestVerifier` does this and stops before any write.
+
+### Check
+
+```
+python3 -m pip install "jsonschema==4.26.0"
+python3 contracts/check_skill_manifest.py --self-test
+python3 contracts/check_skill_manifest.py manifest.json
+```
+
+`examples/skill-manifest/valid/live-2026-12-13.json` is the manifest served for
+`master-blok-generator` v0.2 (13 files, 77,383 bytes); the test pins that shape.
+
+The `$id` is not served yet: the deployed Worker answers 404 for `/contracts/`.
