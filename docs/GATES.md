@@ -27,8 +27,9 @@ release owner's go.
 `schemas/LOCK.json` pins all six `*.schema.json` files in `Alphav00/horus`:
 the three contracts and the three skill schemas, now mirrored under `skills/`.
 `contracts/check_schema_lock.py` fails closed on a missing file, a changed byte
-hash or an unlocked schema. CI runs it on every push and pull request to
-`main`.
+hash or an unlocked schema. `contracts/test_schema_lock.py` proves each of
+those failures. CI runs the guard and the fixtures on every push and pull
+request to `main`.
 
 `contracts/check.py` also pins the Silas contract schema by canonical sha256:
 `e19d763fc33b1c14312dacd2af69f4b39f20e88f80ab886330120c83f67a1900`.
@@ -48,6 +49,7 @@ are out of scope.
     `dd22cdf18c949737229853ebb93d5f285ba09a637afbf9e7fd97a35704f5613b`
 - Lock path: `schemas/LOCK.json`.
 - Guard: `contracts/check_schema_lock.py`.
+- Tests: `contracts/test_schema_lock.py`.
 
 ### Steps
 
@@ -56,7 +58,8 @@ are out of scope.
    is over the file bytes.
 3. Guard: done. It fails on a missing path, a changed hash or a schema with no
    lock entry.
-4. CI: done. Job `schema-lock` in `.github/workflows/ci.yml` runs the guard.
+4. CI: done. Job `schema-lock` in `.github/workflows/ci.yml` runs the guard
+   and the fixtures.
 5. Open: record the guard output in the release record.
 6. The existing checks also run in CI:
    - `python3 contracts/check.py --self-test` (needs `jsonschema==4.26.0`)
@@ -65,7 +68,8 @@ are out of scope.
 
 ### Done when
 
-The guard passes on `main`, and a changed schema makes it fail.
+The guard and its fixtures pass on `main`; a changed hash, a missing file and
+an unlocked schema each fail.
 
 Owner: release owner.
 
