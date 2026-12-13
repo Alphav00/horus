@@ -8,13 +8,18 @@ gate instead of becoming evidence.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
 import uuid
 
 import pytest
+import yaml
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from pydantic import ValidationError
 
 from install_gate import AtomicInstaller, install_with_trace
 from install_trace import (
@@ -34,6 +39,38 @@ from install_trace import (
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 SKILL = "horus-skills"
+SKILL_ROOT = Path(__file__).resolve().parents[2]
+
+# One new value per InstallTrace/v1 field. A signed record must not verify
+# against a record where any one field holds its mutated value.
+MUTATED_VALUES: dict[str, object] = {
+    "install_id": "00000000-0000-4000-8000-000000000001",
+    "design_version": "horus/skill-install/v1-mutant",
+    "bounds_version": 2,
+    "skill_id": "horus-skills-mutant",
+    "manifest_version": 4,
+    "loop_id": "skill_install_mutant",
+    "cadence": "per_install_mutant",
+    "reference_version": "2026-12-13.2",
+    "measurement_source": ["sha256(pin)"],
+    "edge_id": "updater_feed_to_gate",
+    "evidence_version": "manifest-4",
+    "action": "halt",
+    "authority": "horus_release_owner",
+    "verdict": "fail",
+    "outcome": "halted",
+    "cost_usd": 1.25,
+    "started_at": "2026-12-13T12:00:01+00:00",
+    "ended_at": "2026-12-13T12:00:02+00:00",
+}
+
+
+def canonical(payload: object) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def digest(payload: object) -> str:
+    return hashlib.sha256(canonical(payload).encode("utf-8")).hexdigest()
 
 
 def make_writer(root: Path) -> InstallTraceWriter:
@@ -145,6 +182,58 @@ def test_tampered_timestamp_fails_verification(tmp_path: Path) -> None:
 
     with pytest.raises(TraceSignatureError, match="signature|digest"):
         writer.read(SKILL, closed.install_id)
+
+
+@pytest.mark.parametrize("field", sorted(MUTATED_VALUES))
+def test_every_trace_field_changes_the_signed_digest(
+    tmp_path: Path, field: str
+) -> None:
+    """A change to any one of the 18 fields must break the signature.
+
+    The record is signed through the writer's own signer and keyring, so the
+    baseline path is the real one. The mutated digest is then checked against
+    the same public key. A field that the digest skipped would still verify.
+    """
+    writer = make_writer(tmp_path)
+    closed = close_pass(writer.open(**facts()))
+    signature = writer.signer.sign(closed)
+    writer.keyring.verify(closed, signature)
+
+    payload = closed.model_dump(mode="json")
+    assert set(payload) == set(MUTATED_VALUES)
+    assert digest(payload) == closed.record_sha256()
+    assert payload[field] != MUTATED_VALUES[field]
+
+    mutated = {**payload, field: MUTATED_VALUES[field]}
+    assert canonical(mutated) != canonical(payload)
+    assert digest(mutated) != closed.record_sha256()
+
+    raw = base64.urlsafe_b64decode(
+        signature.signature + "=" * (-len(signature.signature) % 4)
+    )
+    with pytest.raises(InvalidSignature):
+        writer.signer.public_key.verify(raw, bytes.fromhex(digest(mutated)))
+
+    # Where the mutated record still matches the schema, the keyring refuses
+    # it end to end, not only at the raw signature step.
+    try:
+        candidate = InstallTrace.model_validate(mutated)
+    except ValidationError:
+        candidate = None
+    if candidate is not None:
+        with pytest.raises(TraceSignatureError):
+            writer.keyring.verify(candidate, signature)
+
+
+def test_mutation_table_covers_every_contract_field() -> None:
+    contract = yaml.safe_load(
+        (SKILL_ROOT / "references" / "graph-contract.yaml").read_text(encoding="utf-8")
+    )
+    required = contract["observability"]["artifacts"]["install_trace"]["schema"][
+        "required"
+    ]
+    assert len(required) == 18
+    assert set(required) == set(MUTATED_VALUES)
 
 
 def test_missing_signature_fails_verification(tmp_path: Path) -> None:
