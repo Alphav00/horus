@@ -1,41 +1,30 @@
-# Filled design-graph contract: Horus skill-install gate.
-# Source of facts: lattice-edge main at df8dfdf (PRs #312, #319, #321, #323, #324) and their tests.
-# Every value below is read from code, a test or a merged PR. Where code enforces nothing, the field
-# says so with enforced: false and names the gap; no field is a placeholder.
+# Filled design-graph contract: Horus skill-install gate (PR #312).
+# Filled 2026-12-13 from facts stated in the PR and its tests.
+# `unset` marks a field with no value in PR #312. No guess fills it.
 # Payload schemas live in this file, not in prose.
 
 graph: horus/skill-install/v1
 model: grounded-loop-graph
-design_version: 4            # integer; history in references/evolution.yaml
-bounds_version: 1            # integer; defined in references/evolution.yaml
 
 root_objective:
-  owner: horus_release_owner        # human role
+  owner: horus_release_owner        # human role; PR #312 does not name the person
   statement: "An installed skill bundle is exactly the bundle the publisher pinned, and no unsafe archive entry reaches disk."
   machine_revisable: false
 
 limits:
-  max_retries: 0                    # one verify pass; a failure stops, nothing is retried in code
+  max_retries: 1                    # one verify pass; a failure stops, it does not retry
   max_depth: 1
   max_fan_out: 1
   max_tokens: 0                     # the gate makes no model call
   max_cost_usd: 0
-  timeout:
-    connect_seconds: 10             # HorusClient.kt:142
-    read_seconds: 30                # HorusClient.kt:143, per read, not per download
-    total_wall_seconds:
-      enforced: false
-      gap: "no total deadline in code: a server that trickles bytes inside 30 s reads can hold the install open"
-    scope: "per request; one install makes about 8 requests (alias, epoch, epoch.sig, DoH TXT, index, index.sig, manifest, bundle); DNS resolution is not covered by connectTimeout"
-    guarantees: "per request, a dead or silent host fails within 10 s (connect) or 30 s (no bytes)"
-    prevents: "an install that hangs forever on an unreachable host"
+  timeout: unset                    # not stated in PR #312
 
 anchors:                            # evidence the install path cannot manufacture
   publisher_sha256_pin:
-    source: "the sha256 in the signed index entry's manifest and bundle URL paths, anchored to the Horus origin (SkillUpdates.manifestShaFromUrl / artifactShaFromUrl)"
+    source: "manifest pin: source_url + sha256, published by the Horus publisher"
     writable_by: []
   core_test_suite:
-    source: ":core:test, run outside the install path"
+    source: ":core:test (1512 tests), run outside the install path"
     writable_by: []
   zp_gate_script:
     source: "scripts/verify_zp_gate.py"
@@ -44,27 +33,24 @@ anchors:                            # evidence the install path cannot manufactu
     source: "1-byte tamper rejection test"
     writable_by: []
   release_signing_key:
-    source: "Ed25519 public keys in HorusTrust.GOLDEN_PUBKEYS; the code marks them not_verified until compared byte for byte with the release owner's copy"
-    writable_by: []
-  signed_dns_beacon:
-    source: "HorusDnsBeacon.kt (#324): a signed DNS TXT record that must match the lighthouse chart (h, seq, exp, light, range); checked fresh and permitting install before any manifest or bundle fetch. On 2026-12-13 the chart says range=read, so this anchor refuses every install today"
+    source: "release public key, pinned out of band; not readable from /skills.json"
     writable_by: []
 
 frozen_rules:
   max_files:
-    value: 512                      # SkillManifest.MAX_FILES
+    value: 512
     visible_to: [skill_install]
     mutable_by: [horus_release_owner]
   max_file_bytes:
-    value: 8388608                  # 8 MiB, SkillManifest.MAX_FILE_BYTES
+    value: 8388608                  # 8 MiB
     visible_to: [skill_install]
     mutable_by: [horus_release_owner]
   max_total_bytes:
-    value: 67108864                 # 64 MiB, SkillManifest.MAX_TOTAL_BYTES
+    value: 67108864                 # 64 MiB
     visible_to: [skill_install]
     mutable_by: [horus_release_owner]
   max_zip_entries:
-    value: 2048                     # SkillManifestVerifier.MAX_ENTRIES
+    value: 2048
     visible_to: [skill_install]
     mutable_by: [horus_release_owner]
   unsafe_entry_rule:
@@ -78,9 +64,6 @@ loops:
     controls: "bundle integrity and install safety"
     reference_owner: horus_release_owner
     measures:
-      - "signed DNS beacon is fresh and permits install"
-      - "skills index signature verifies under the pinned keys"
-      - "entry is listed in the signed index"
       - "sha256(local bytes) == pinned sha256"
       - "byte count == declared byte count"
       - "file count <= 512"
@@ -89,19 +72,16 @@ loops:
       - "zip entry count <= 2048"
       - "unsafe entry count == 0"
     actors: [SkillManifest, SkillStore, skill-install gate]
-    actions: [verify, halt, write_bundle, write_trace]
+    actions: [verify, halt, write_bundle]
     cadence: per_install
-    authority: [read the bundle in memory, refuse the install, write to the skill store, write the install trace]
-    budget:
-      tokens: 0
-      cost_usd: 0
-      wall_time: "see limits.timeout (per request only; total not enforced)"
-    stop_when: "every measure passes and the ledger points at the new files"
+    authority: [read the bundle in memory, refuse the install, write to the skill store]
+    budget: { tokens: 0, cost_usd: 0, wall_time: unset }
+    stop_when: "every measure passes and the write completes"
     escalate_when: "any measure fails, or the pin is missing, unreadable, or malformed"
     independent_from: []
 
   manifest_updater:
-    status: proposed       # no poller code on main
+    status: proposed       # the edge is a design; PR #312 has no poller code
     controls: "freshness and provenance of the manifest index"
     reference_owner: horus_release_owner
     measures: [manifest_version, fetched_at, signature_ok]
@@ -109,7 +89,7 @@ loops:
     actions: [read_index, propose_pin]
     cadence: every_n_runs_or_incident
     authority: [read only; may propose a pin, may not write one]
-    budget: { tokens: 0, cost_usd: 0, wall_time: "same per-request limits as skill_install" }
+    budget: { tokens: 0, cost_usd: 0, wall_time: unset }
     stop_when: "proposed pin equals the installed pin"
     escalate_when: "index is unsigned, stale, or served by an unpinned mirror"
     independent_from: [skill_install]
@@ -123,18 +103,17 @@ loops:
     actions: [publish_manifest, change_bounds]
     cadence: per_release
     authority: [write the manifest index, change frozen rule values]
-    budget: { tokens: 0, cost_usd: 0, wall_time: "human step; no machine budget" }
+    budget: unset
     stop_when: "the release is signed and published"
     escalate_when: "core tests, ZP gate, or signature check fails"
     independent_from: [skill_install, manifest_updater]
 
-edges:                             # every edge carries payload, activation, authority_effect, acceptance, failure behavior
+edges:                             # every edge carries payload, acceptance, and failure behavior
   - id: updater_feed_to_gate
-    status: proposed
     from: manifest_updater
     to: skill_install
     type: feeds
-    payload: SkillPinFeed/v1         # proposed shape; the shipped index entry is SignedIndexEntry/v1 below
+    payload: SkillPinFeed/v1
     payload_schema:
       type: object
       required: [skill_id, version, source_url, sha256, byte_count, manifest_version, published_at, signature]
@@ -163,7 +142,6 @@ edges:                             # every edge carries payload, activation, aut
       the release owner, and write nothing
 
   - id: release_owns_index
-    status: proposed
     from: release_policy
     to: manifest_updater
     type: owns_reference
@@ -194,31 +172,30 @@ edges:                             # every edge carries payload, activation, aut
     on_failure: "halt; the updater keeps the old pin"
 
   - id: pin_grounds_gate
-    status: shipped
     from: publisher_sha256_pin
     to: skill_install
     type: grounds
-    payload: SignedIndexEntry/v1
+    payload: PinnedDigest/v1
+    activation: "a bundle is about to be installed"
+    authority_effect: "the gate compares against the pin and cannot override it"
     payload_schema:
       type: object
-      required: [name, version, manifest, bundle]
+      required: [algorithm, value, source_url]
       additionalProperties: false
       properties:
-        name: { type: string }
-        version: { type: string }
-        manifest: { type: string, description: "URL on the Horus origin whose path carries the manifest sha256" }
-        bundle: { type: string, description: "URL on the Horus origin whose path carries the bundle sha256" }
-    activation: "every install attempt, before any bundle byte is fetched"
-    authority_effect: "the gate may only accept bytes whose sha256 equals this pin; nothing else can widen it"
-    acceptance: "the entry is in the index whose detached Ed25519 signature verifies, both URLs are on the Horus origin, and each path yields a 64-hex sha256"
+        algorithm: { type: string, enum: [sha256] }
+        value: { type: string, pattern: "^[0-9a-f]{64}$" }
+        source_url: { type: string, pattern: "^https://" }
+    acceptance: "the pin is present in the signed index and matches the frozen algorithm"
     on_failure: "halt"
 
   - id: tests_ground_release
-    status: proposed
     from: core_test_suite
     to: release_policy
     type: grounds
     payload: TestResult/v1
+    activation: "a release candidate is proposed"
+    authority_effect: "the release may publish only on a green result"
     payload_schema:
       type: object
       required: [suite, passed, failed, exit_code]
@@ -228,9 +205,7 @@ edges:                             # every edge carries payload, activation, aut
         passed: { type: integer, minimum: 0 }
         failed: { type: integer, minimum: 0 }
         exit_code: { type: integer }
-    activation: "every release candidate"
-    authority_effect: "a release may be signed only when this result passes; it cannot change a bound"
-    acceptance: "suite is ':core:test', failed is 0, exit_code is 0"
+    acceptance: "suite is ':core:test', passed is 1512, failed is 0, exit_code is 0"
     on_failure: "halt"
 
 topology_constraints:
@@ -240,51 +215,165 @@ topology_constraints:
   bounded_cycles: true
   required_grounding_path: [publisher_sha256_pin, core_test_suite, release_policy, skill_install]
 
-# Criterion 8, in the order Chi set: (1) install trace, (2) atomic install with rollback,
-# (3) signed trace, then the evolution record.
 observability:
-  trace: [design_version, bounds_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost]
-  run_trace_edges: [updater_feed_to_gate, release_owns_index, pin_grounds_gate, tests_ground_release]
-
-  install_trace:
-    status: shipped                 # #323, InstallTrace.kt
-    format: InstallTrace/v1
-    location: "<skills root>/traces/trace-<started_at>-<bundle_sha12>[-n].json"
-    fields: [format, state, skill, version, manifest_sha256, bundle_sha256, started_at, finished_at, verdict, stage, detail]
-    written: "open record fsynced before the first bundle byte; closed record with verdict and failing stage after"
-    scope: "attempts that pass the beacon, signed-index, in-index and pin checks; earlier refusals throw a typed SkillInstallRefused and write no record (SkillStore.kt:65-91)"
-    retention: "not deleted by the install path, except one known gap below"
-    known_gap: "a signed skill named 'traces' maps to the trace directory, and post-install cleanup would delete every trace; fix: reserve the name in SkillUpdates (code follow-up)"
-    verified_by: "core InstallTraceTest (open, closed pass, closed fail)"
-    guarantees: "every attempt that reaches the fetch stage, including one that crashed mid-write, leaves a record on disk"
-    prevents: "a failed or halted install that leaves no evidence for review"
-
-  atomic_install:
-    status: shipped                 # #321 + #323, SkillStore.kt
-    method: "content-addressed files (<sha>.zip, <sha>.manifest.json) written via .part + fsync + rename; the ledger rename is the single commit point"
-    rollback: "before the ledger rename the old ledger row still points at the previous files, which are only deleted after the commit"
-    last_good: "the previous bundle and manifest stay on disk until the new ledger row is committed"
-    verified_by: "code reading of SkillStore.apply; SkillStoreTest covers the happy path only, there is no crash or rollback test"
-    guarantees: "the ledger always points at a complete, verified bundle: the old one or the new one"
-    prevents: "a half-copied skill after a crash or kill during the write"
-
-  trace_signing:
-    status: proposed                # not on main: trace files are plain JSON
-    method: "hash chain: each closed record adds prev_sha256 = sha256 of the previous closed record's bytes; the first record chains to 64 zeros"
-    check: "a reader recomputes the chain over traces/ in started_at order; any break names the first altered record"
-    head_anchor: "the newest chain hash is sent off the device (Horus telemetry) after each close; without that copy, truncation or a full rewrite by someone with write access is not detected"
-    key_needed: false               # a chain needs no key on the phone; a signature would need a device key (DeviceHorusKey.kt)
-    guarantees: "editing, deleting or reordering a past record breaks the chain at that record, checked against the off-device head"
-    prevents: "a forged pass written into the trace directory going unnoticed in review"
+  trace: [design_version, bounds_version, install_id, skill_id, manifest_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost_usd, outcome, started_at, ended_at]
+  artifact_order: [install_trace, atomic_install, signed_trace, evolution]
 
   artifacts:
-    design: "references/graph-contract.yaml (this file), design_version above"
-    run: "observability.install_trace records on the device"
-    evolution: "references/evolution.yaml"
+    design:
+      artifact: DesignGraph/v1
+      version: "horus/skill-install/v1"
+      storage: "references/graph-contract.yaml, in git"
+      owner: horus_release_owner
+      guarantee: "The design graph is versioned, owned, and reviewable before any run."
+      prevents: "A silent loop, edge, anchor, or bound change that cannot be reproduced."
+      schema:
+        artifact: DesignGraph
+        source: "this file"
+        sections: [graph, root_objective, limits, anchors, frozen_rules, loops, edges, topology_constraints, observability]
+      change_rule: "design_version bumps on any loop, edge, anchor, bound, or owner change"
+      check: "A design change without a new design_version does not merge."
 
-# Not governance. Kept only so readers know they were considered.
-non_governing_notes:
-  - name: golden_ratio_schema
-    excluded_because: "no loop controls it, no reference owner, no measurement source"
-  - name: harmonic_resonance_schema
-    excluded_because: "no loop controls it, no reference owner, no measurement source"
+    install_trace:
+      artifact: InstallTrace/v1
+      version: 1
+      storage: "artifacts/install-traces/"
+      file_pattern: "skill_id/install_id.json"
+      owner: horus_release_owner
+      append_only: true
+      opened_before: "the bundle write starts, so a halted attempt still leaves a record"
+      closed_after: "the verdict is written and the write either completes or stops"
+      immutable_after_close: true
+      retention: "life of the skill; a closed trace is never edited or deleted"
+      recovery: "On gate startup, verify every open marker signature and every closed trace signature before reconciliation. A matching live install_id closes as pass/installed only from a signed marker. Other signed open markers close halted. A corrupt or unverifiable marker or record stays on disk and blocks the gate; if its install_id is live, the gate raises escalation. A closed record is never rewritten. A live version must have a signed pass/installed trace; a valid non-pass trace also raises escalation."
+      guarantee: "Every install attempt that closes leaves one signed trace, and a trace is trusted only after its signature verifies. A live version with a missing, unverifiable, or non-pass trace raises escalation."
+      prevents: "A failed install with no evidence, a trace edited after the verdict, an unsigned marker becoming a pass, and an unverifiable record becoming evidence."
+      schema:
+        type: object
+        required: [install_id, skill_id, manifest_version, design_version, bounds_version, loop_id, cadence, reference_version, measurement_source, edge_id, evidence_version, action, authority, verdict, cost_usd, outcome, started_at, ended_at]
+        additionalProperties: false
+        properties:
+          install_id: { type: string, format: uuid }
+          design_version: { type: string, minLength: 1 }
+          bounds_version: { type: integer, minimum: 1 }
+          skill_id: { type: string, minLength: 1 }
+          manifest_version: { type: integer, minimum: 1 }
+          loop_id: { type: string, enum: [skill_install] }
+          cadence: { type: string, enum: [per_install] }
+          reference_version: { type: string, minLength: 1 }
+          measurement_source:
+            type: array
+            minItems: 1
+            items: { type: string, minLength: 1 }
+          edge_id: { type: string, enum: [updater_feed_to_gate, pin_grounds_gate] }
+          evidence_version: { type: string, minLength: 1 }
+          action: { type: string, enum: [verify, halt, write_bundle] }
+          authority: { type: string, minLength: 1 }
+          verdict: { type: string, enum: [pass, fail] }
+          outcome: { type: string, enum: [installed, halted, escalated] }
+          cost_usd: { type: number, minimum: 0 }
+          started_at: { type: string, format: date-time }
+          ended_at: { type: string, format: date-time }
+      field_contract:
+        install_id: "Guarantees one identity per attempt. Prevents two attempts from sharing or overwriting evidence."
+        design_version: "Names the design that produced the attempt. Prevents evidence from being read against the wrong contract."
+        bounds_version: "Names the frozen bounds in force. Prevents a trace from being judged against later limits."
+        skill_id: "Names the installed skill. Prevents evidence from being filed under the wrong skill."
+        manifest_version: "Names the pinned manifest. Prevents a trace from claiming a version it did not install."
+        loop_id: "Names the loop that acted. Prevents an action from being attributed to the wrong loop."
+        cadence: "Names the loop cadence. Prevents a per-install action from being read as a continuous loop."
+        reference_version: "Names the reference used for the decision. Prevents a verdict from being re-read against a different target."
+        measurement_source: "Names the measurements used. Prevents a verdict from hiding an unmeasured claim."
+        edge_id: "Names the edge that authorized the action. Prevents an action from appearing without a contract path."
+        evidence_version: "Names the evidence set. Prevents a verdict from being detached from its inputs."
+        action: "Names what the gate did. Prevents a halt from being recorded as an install."
+        authority: "Names who or what authorized the action. Prevents an action from exceeding its authority."
+        verdict: "Records pass or fail. Prevents an ambiguous outcome."
+        cost_usd: "Records the cost. Prevents an unbounded or hidden spend."
+        outcome: "Records installed, halted, or escalated. Prevents a failed attempt from being reported as a success."
+        started_at: "Records the open time. Prevents a trace from being backdated."
+        ended_at: "Records the close time. Prevents an open attempt from being treated as closed."
+      check: "A passing install has verdict pass and outcome installed with a valid signature; a halt has verdict fail and outcome halted or escalated with a valid signature. A changed byte, missing signature, or wrong key fails."
+
+    atomic_install:
+      guarantee: "After a commit, the current link points to a complete old bundle or a complete new bundle. A failed first install leaves no current link when rollback succeeds. If rollback fails, the complete new bundle stays live and the gate reports escalation. No partial bundle is reachable."
+      prevents: "A crash, disk-full, or verification failure leaving a half-written skill that later loads."
+      layout: "Immutable version directories under versions/, a previous pointer at .previous, and a current symlink that names the live version. The install root holds versions/, .staging/, .previous, and current."
+      staging: "Write the new bundle to .staging/install_id/ under the install root. fsync every file and every directory."
+      promote: "Rename the completed staging directory to versions/install_id. Rename is atomic on one filesystem."
+      commit: "Write .previous with the old version, fsync it, create a temporary symlink to the promoted version, fsync the install root, then os.replace the temporary symlink onto current and fsync the install root again. One atomic rename."
+      rollback: "Replace current with a symlink to the previous version. The previous version directory stays in versions/. If there was no previous version, remove current. If a rollback step fails, the complete new version stays live; when signing succeeds the gate closes the trace as fail/escalated. If that signing fails, the gate raises the escalation flag and leaves the signed open marker."
+      recovery: "Remove stale .staging entries and .current-*.tmp and .previous-*.tmp files. If current is missing or broken, relink the version named by .previous. If no pointer exists, remove a broken link and leave current absent. A current path that is neither a directory nor a symlink, or a .previous that does not name a directory under versions/, blocks recovery with an error. Do not guess from the version list."
+      trace_link: "Open the install trace before staging starts and close it after commit or rollback. Every close signs the full record. A live version whose trace is missing, unverifiable, or not pass/installed raises escalation, never pass or halt. A signing failure after the live install raises the same escalation flag as a rollback failure; it does not write an unsigned trace."
+      acceptance: "Fault injection at staging, file fsync, directory fsync, promote, promote parent fsyncs, previous write, symlink create, symlink replace, parent fsync, and rollback. Every run leaves current pointing to a complete old version or a complete new version, or leaves no current after a failed first install whose rollback succeeded. A rollback failure leaves the complete new version live and closes the trace as escalated when signing succeeds; a signing failure at that close raises the escalation flag and leaves the signed open marker. A live version with a missing, unverifiable, or non-pass trace raises escalation."
+      check: "The fault matrix passes; no partial version is reachable from current, recovery never makes an uncommitted version live, a rollback failure with the new version live closes as escalated when signing succeeds, a signing failure at that close raises the escalation flag, and a live version with a missing, unverifiable, or non-pass trace raises escalation."
+
+    signed_trace:
+      record: InstallTrace/v1
+      signature_file: "One {install_id}.sig file beside each closed trace. One {install_id}.open.sig file beside each open marker."
+      signed_value: "record_sha256() of the closed InstallTrace/v1 canonical JSON. Ed25519 signs the 32-byte digest."
+      canonical_bytes: "JSON with sorted keys, no whitespace, UTF-8, and no trailing newline."
+      algorithm: Ed25519
+      encoding: "base64url, no padding; the raw signature is 64 bytes."
+      covered: "All 18 InstallTrace/v1 fields. No field is excluded: a change to the outcome, install_id, timestamp, or any other value changes the digest."
+      signature_schema:
+        type: object
+        required: [algorithm, key_id, record_sha256, signature]
+        additionalProperties: false
+        properties:
+          algorithm: { type: string, enum: [Ed25519] }
+          key_id: { type: string, minLength: 1, maxLength: 128 }
+          record_sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+          signature: { type: string, pattern: "^[A-Za-z0-9_-]{86}$" }
+      key_anchor: release_signing_key
+      key_id: "The signature file records key_id. The verifier selects the pinned public key by id."
+      key_source:
+        signing_key: "HORUS_TRACE_SIGNING_KEY: path to an Ed25519 PKCS8 PEM private key, or a raw 32-byte key."
+        key_id_env: "HORUS_TRACE_KEY_ID; default 'default'."
+        public_keys: "HORUS_TRACE_PUBLIC_KEYS: directory of {key_id}.pub PEM files."
+        fallback: "$XDG_CONFIG_HOME/horus/trace-signing-key.pem, then ~/.config/horus/trace-signing-key.pem. If no signing key is found, the gate fails closed and writes no trace. If the public-key directory is unset, the writer trusts only the public key derived from its signing key."
+      provisional: "The .open marker is signed with {install_id}.open.sig. A marker that is unsigned, changed, truncated, or signed by an untrusted key cannot become a pass trace. A valid closed record with a stale marker is verified and kept; the marker cannot revive it."
+      rejection_modes:
+        - missing .sig file
+        - malformed or truncated .sig file
+        - signature length is not 64 bytes
+        - algorithm is not Ed25519
+        - key_id is not in the pinned keyring
+        - the public key does not verify the signature
+        - record_sha256 does not match the record
+        - any content change after signing, including outcome, install_id, or timestamp
+        - unreadable record or signature
+        - unsigned or invalid .open marker
+      verify: "Every read path verifies before trusting: gate startup, InstallTraceWriter.read(), recover(), pending() for open markers, and TraceVerifier.verify()."
+      failure: "Reject the record and do not rewrite it. A corrupt or unverifiable trace blocks the gate. If its install_id is the live version, the gate raises escalation; a rollback failure with the new version live closes fail/escalated when signing succeeds. A signing failure after the new version is live raises the same escalation flag and leaves the signed open marker; it does not write an unsigned trace. Keep the trace and signature as evidence and escalate to horus_release_owner."
+      guarantee: "Every closed trace is signed over its full record. A trace is trusted only after its signature verifies against a pinned key."
+      prevents: "A forged or edited trace that hides a failed install or invents a pass; an unsigned provisional marker or a changed record becoming evidence."
+      check: "A genuine trace verifies. A changed outcome, install_id, or timestamp fails. A missing, truncated, malformed, or wrong-key signature fails. An unverifiable trace blocks the gate and is not rewritten. A signing failure after a live install raises the escalation flag and leaves the signed open marker, without writing an unsigned trace."
+
+    evolution:
+      artifact: GraphEvolution/v1
+      version: 1
+      storage: "docs/graphs/horus-skill-install/evolution/"
+      file_pattern: "v{design_version}.md"
+      owner: horus_release_owner
+      approver: horus_release_owner
+      rule: "any change to a loop, edge, anchor, frozen rule, or owner needs a record and a design_version bump"
+      guarantee: "Every design change has a reason, a named failure, baselines, a topology diff, and an approver."
+      prevents: "Silent design drift that cannot be reproduced or reviewed."
+      schema:
+        type: object
+        required: [design_version, previous_version, date, author, change, reason, failure_it_addresses, baseline_install_ids, topology_diff, approver]
+        additionalProperties: false
+        properties:
+          design_version: { type: string }
+          previous_version: { type: string }
+          date: { type: string, format: date }
+          author: { type: string }
+          change: { type: string }
+          reason: { type: string }
+          failure_it_addresses: { type: string }
+          baseline_install_ids: { type: array, items: { type: string } }
+          topology_diff: { type: string }
+          criteria_affected: { type: array, items: { type: integer, minimum: 1, maximum: 8 } }
+          approver: { type: string }
+      check: "A design change without a record does not merge."

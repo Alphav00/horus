@@ -31,5 +31,5 @@ Primary source read on 2026-12-13:
 - The X thread by Carlos E. Perez (the origin thesis). It could not be read here.
 - Two entries with 2026 identifiers: *Towards a Science of Scaling Agent Systems* (arXiv 2512.08296) and *Single-Agent LLMs Outperform Multi-Agent Systems Under Equal Thinking Token Budgets* (arXiv 2604.02460). Their identifiers and claims were not checked.
 - The list's own metadata: "62 resources", snapshot date 2026-07-20. Taken from the README, not counted or re-dated.
-- Vendor feature claims for LangGraph, AutoGen GraphFlow, Microsoft Agent Framework, CrewAI, Temporal, MCP, and A2A. These are product documentation, not independent evidence.
+- Vendor feature claims for LangGraph, AutoGen Graph Flow, Microsoft Agent Framework, CrewAI, Temporal, MCP, and A2A. These are product documentation, not independent evidence.
 - Whether the described patterns improve outcomes in production. The list itself warns that its labels are not quality ratings.
