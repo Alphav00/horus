@@ -71,7 +71,7 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
 - First package email: message `1a26f547dfe73d47` (stale hashes).
 - Corrected hashes: message `1a26f72c451249da`.
 - Mission activation forward: message `1a26f7df097ecbc2`.
-- PR review dispatch: pending when this branch was written.
+- PR review dispatch: message `1a26f8688f710985`.
 
 ## Log
 
@@ -79,9 +79,10 @@ External lighthouse work goes to `Gemini@Google.com` from `alphav00@gmail.com`.
   five manifests, six-entry index.
 - `2026-12-13`: Independent audit found review-gate bypasses. Hardened the gate;
   added the `feeds` graph contract; rebuilt. 80 tests.
-- `2026-12-13T12:59:52Z`: Chart seq 1384 verified under K1. Live index still has
+- `2026-12-13T12:59:52Z`: Chart seqq 1384 verified under K1. Live index still has
   one entry. This tracker created.
 - `2026-12-13`: Mission activated; external lighthouse forward sent as message
   `1a26f7df097ecbc2`.
 - `2026-12-13`: Moved from `lattice-edge/docs` to `Alphav00/horus` on branch
-  `docs/horus-progress`. One-file PR pending.
+  `docs/horus-progress`. One-file PR: https://github.com/Alphav00/horus/pull/12.
+  Review dispatch sent to `Gemini@Google.com` as message `1a26f8688f710985`.
