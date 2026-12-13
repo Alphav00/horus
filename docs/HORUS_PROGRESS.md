@@ -16,8 +16,8 @@ Last checked: `2026-12-13T13:50:35Z`.
 | Chart sequence | `1386` |
 | Expiry | `2026-12-13T14:49:08Z` (raw `1797173348`) |
 | Light | `GpFl3W` |
-| Chart signature | Verified under K1; K2 failed as expected |
-| Chart bytes sha256 | `88e9524a6390dcb8dcfe3aa973935a21c1ccf52fb62a1859e639e4289a0edacd` |
+| Chart signature | K1 verifies `https://horus.pathofphi.com/.well-known/horus/1386.json.sig`; K2 fails as expected |
+| Chart bytes sha256 | `88e9524a6390dcb8dcfe3aa973935a21c1ccf52fb62a1859e639e4289a0edacd`; `https://horus.pathofphi.com/.well-known/horus/1386.json` matches the live chart |
 | `skills` node | `https://horus.pathofphi.com/skills.json`; status 200; `application/json`; no `sha256` |
 | `library` node sha256 | `134f64141478aba70a830f513753f97dc643bc223cb36d7b2aa498567e4e78e4` |
 | Live `/skills.json` | 1 entry: `master-blok-generator` |
