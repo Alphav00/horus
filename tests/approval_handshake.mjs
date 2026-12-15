@@ -272,4 +272,61 @@ function signHeaders(agent, privateKey, method, path, bodyStr, ts) {
   assert.equal(rExpDecide.status, 410);
 }
 
+// 4. Seat separation enforcement (auditor_seat !== requester_seat -> 403 seat_separation_violation)
+{
+  const env = mkEnv();
+  const { privateKey, pubRaw } = makeDeviceKey();
+  env.kv.set("agent:builder", pubRaw);
+
+  const rCreate = await worker.fetch(new Request("https://horus.pathofphi.com/v1/approvals", {
+    method: "POST",
+    headers: { ...authH, "content-type": "application/json" },
+    body: JSON.stringify({
+      repo: "Alphav00/horus",
+      pr_number: 27,
+      sha256_12: "abcdef012345",
+      requester_seat: "builder",
+      summary: "Verify seat separation on /decide",
+      ttl_sec: 900,
+    }),
+  }), env, ctx);
+  assert.equal(rCreate.status, 201);
+  const created = await rCreate.json();
+
+  const decidePath = `/v1/approvals/${created.id}/decide`;
+  const now = Math.floor(Date.now() / 1000);
+
+  // Same seat via body.auditor_seat -> 403 seat_separation_violation
+  const sameSeatBody = JSON.stringify({ decision: "APPROVED", auditor_seat: "builder" });
+  const rSameBody = await worker.fetch(new Request("https://horus.pathofphi.com" + decidePath, {
+    method: "POST",
+    headers: { ...authH, "content-type": "application/json" },
+    body: sameSeatBody,
+  }), env, ctx);
+  assert.equal(rSameBody.status, 403);
+  assert.equal((await rSameBody.json()).error, "seat_separation_violation");
+
+  // Same seat via Ed25519 x-horus-agent === requester_seat -> 403 seat_separation_violation
+  const devBody = JSON.stringify({ decision: "APPROVED", auditor_seat: "auditor" });
+  const devHeaders = signHeaders("builder", privateKey, "POST", decidePath, devBody, now);
+  const rSameAgent = await worker.fetch(new Request("https://horus.pathofphi.com" + decidePath, {
+    method: "POST",
+    headers: { ...devHeaders, "content-type": "application/json" },
+    body: devBody,
+  }), env, ctx);
+  assert.equal(rSameAgent.status, 403);
+  assert.equal((await rSameAgent.json()).error, "seat_separation_violation");
+
+  // Distinct auditor_seat !== requester_seat -> 200 APPROVED
+  const okBody = JSON.stringify({ decision: "APPROVED", auditor_seat: "thor-auditor", note: "Independent audit pass" });
+  const rOk = await worker.fetch(new Request("https://horus.pathofphi.com" + decidePath, {
+    method: "POST",
+    headers: { ...authH, "content-type": "application/json" },
+    body: okBody,
+  }), env, ctx);
+  assert.equal(rOk.status, 200);
+  const decided = await rOk.json();
+  assert.equal(decided.state, "APPROVED");
+}
+
 console.log("APPROVAL_HANDSHAKE_ALL_PASS");

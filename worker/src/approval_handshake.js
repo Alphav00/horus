@@ -278,6 +278,31 @@ export async function handleHandshake(req, env, now, tokenOkFn, preParsedBody = 
     if (decision !== "APPROVED" && decision !== "DENIED") {
       return jsonRes({ error: "bad_decision" }, 400);
     }
+    const auditorSeatRaw = body?.auditor_seat;
+    let auditorSeat = "";
+    if (auditorSeatRaw !== undefined) {
+      if (typeof auditorSeatRaw !== "string" || !SEAT_RE.test(auditorSeatRaw.trim())) {
+        return jsonRes({ error: "bad_fields" }, 400);
+      }
+      auditorSeat = auditorSeatRaw.trim();
+      const phSeat = findPlaceholder(auditorSeat);
+      if (!phSeat.ok) {
+        return jsonRes({ error: "placeholder_detected", gate: phSeat.gate }, 422);
+      }
+    }
+    const effectiveAuditorSeat = auditorSeat || auth.agent;
+    if (
+      effectiveAuditorSeat.toLowerCase() === rec.requester_seat.toLowerCase() ||
+      auth.agent.toLowerCase() === rec.requester_seat.toLowerCase()
+    ) {
+      return jsonRes(
+        {
+          error: "seat_separation_violation",
+          detail: "auditor_seat must differ from requester_seat",
+        },
+        403
+      );
+    }
     const note = typeof body?.note === "string" ? body.note.trim() : "";
     if (note.length > 512) return jsonRes({ error: "bad_fields" }, 400);
     if (note) {
@@ -293,7 +318,7 @@ export async function handleHandshake(req, env, now, tokenOkFn, preParsedBody = 
     const receipt = await recordAuditReceipt(env, {
       action: `handshake:${decision.toLowerCase()}`,
       target: `${rec.repo}#${rec.pr_number}:${rec.sha256_12}`,
-      actor: auth.agent,
+      actor: effectiveAuditorSeat,
       preapproved: false,
       nonInteractive: false,
       sessionId: null,
