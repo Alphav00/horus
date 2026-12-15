@@ -18,6 +18,7 @@ import {
 import { handleGateEvaluate } from "./envelope.js";
 import { handleHandshake } from "./approval_handshake.js";
 import { handleBlok, BLOK_FILES } from "./blok.js";
+import { handleQueenbDrop } from "./queenb.js";
 import { STUDIO_HTML } from "./studio.js";
 // Worker `horus`: Layers 2 and 3 of the Horus Lattice Beacon.
 // It serves what the bld-golden signer wrote to KV and records signed sightings.
@@ -92,6 +93,7 @@ if (reqPath === "/v1/approvals" || reqPath.startsWith("/v1/approvals/")) {
   return handleApprovals(req, env, Math.floor(Date.now() / 1000), tokenOk);
 }
 if (reqPath === "/v1/gate/evaluate") return handleGateEvaluate(req, env, Date.now(), tokenOk);
+if (reqPath === "/v1/queenb/drop") return handleQueenbDrop(req, env, Math.floor(Date.now() / 1000), tokenOk);
 const m = reqPath.match(CAS);
 if (m) {
   const [, kind, hash, ext] = m;
@@ -326,8 +328,9 @@ async function sighting(req, env) {
     if (!CERBERUS_MODES.includes(s.cerberus_mode)) {
       return json('{"error":"bad_fields"}', 400, NO_STORE);
     }
-    cerb.cerberus_mode = s.cerberus_mode;
-  }
+    cerb.cerberus_mode = s.cerberus_mode);
+}
+
 
   // At most one sighting per agent per window. A duplicate costs 0 writes.
   const k = `s:${Math.floor(now / WINDOW_S)}:${agent}`;
