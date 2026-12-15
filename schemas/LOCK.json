@@ -5,6 +5,10 @@
       "sha256": "c1aea71454a395f8c3e086fce591339ec8bb2e8545299d4e17a4cd952b67de67"
     },
     {
+      "path": "contracts/queenb-drop.v1.schema.json",
+      "sha256": "10e8a04e396a813426fb3749fb6d88f50f873de7da4ac9f3d0fb9de5e1b68cf4"
+    },
+    {
       "path": "contracts/silas-vance-answers.schema.json",
       "sha256": "2be0dbc2faf01502c5368b7765dd39c56b7bd0e9a5d782156f04a368d93ed3b7"
     },
@@ -26,5 +30,5 @@
     }
   ],
   "schema_version": 1,
-  "scope": "Every *.schema.json in this repo: the three contracts and the three skill schemas. sha256 is over the file bytes."
+  "scope": "Every *.schema.json in this repo: the four contracts and the three skill schemas. sha256 is over the file bytes."
 }
