@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.pathofphi.com/contracts/queenb-drop.v1.schema.json",
+  "title": "QueenB Agentic Note Dead Depot Drop Envelope (v1.0.0-r2)",
+  "description": "Strict Draft 2020-12 contract (v1.0.0-r2) for signed, content-addressed agentic dead-depot drops on Horus Lighthouse intended strictly for Staging Queue Drafting into Google Drive STAGING_*.md documents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "drop_id",
+    "payload_sha256",
+    "epoch_binding",
+    "seat_attestation",
+    "routing",
+    "draft_payload",
+    "hygiene_assertions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "queenb.drop.v1",
+      "description": "Locked envelope schema version identifier."
+    },
+    "drop_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{12}$",
+      "description": "First 12 lowercase hex characters of SHA-256 over RFC 8785 (JCS) canonical draft_payload JSON (sha256_12). Validator helpers MUST assert drop_id === payload_sha256.slice(0, 12)."
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Full 64-char lowercase hex SHA-256 over RFC 8785 (JCS) canonical draft_payload JSON."
+    },
+    "epoch_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "light",
+        "iat",
+        "max_beacon_lag"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Observed live _horus.pathofphi.com chart sequence number at drop creation."
+        },
+        "light": {
+          "type": "string",
+          "enum": [
+            "GpFl3W",
+            "IsoW",
+            "VQ",
+            "OcW"
+          ],
+          "description": "Active Horus light allowlist. FR (HEAVE_TO), STALE (ABORT_STALE), and UNAVAILABLE/unknown (REJECT_UNVERIFIED) are structurally excluded."
+        },
+        "iat": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "description": "Strict UTC RFC 3339 issuance timestamp (YYYY-MM-DDTHH:MM:SSZ). Worker enforces |now - iat| <= 120s."
+        },
+        "max_beacon_lag": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Maximum allowed _horus beat lag (locked MAX_BEACON_LAG = 3 per 2026-12-09 ruling)."
+        }
+      }
+    },
+    "seat_attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent_id",
+        "role",
+        "model_seat",
+        "auth_mode",
+        "sig_alg",
+        "key_id",
+        "signature"
+      ],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$",
+          "description": "Canonical seat identifier (e.g., OLY-GEM-001, GWS-ORCH-001, THOR-AUD-001)."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Builder",
+            "Debugger",
+            "Researcher",
+            "Auditor",
+            "Weaver",
+            "Orchestrator"
+          ],
+          "description": "Strict 6-role seat separation classification."
+        },
+        "model_seat": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Human-readable model seat label (e.g., Gemini Neon, Claude Opus, Qwen3.5:9b)."
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": [
+            "ed25519",
+            "bearer_token",
+            "converge_token"
+          ],
+          "description": "Transport and attestation mode aligned with Horus Worker gates and Layer 4 /converge/mint."
+        },
+        "sig_alg": {
+          "type": "string",
+          "enum": [
+            "ed25519",
+            "none"
+          ],
+          "description": "Signature algorithm; must be ed25519 whenever auth_mode is ed25519."
+        },
+        "key_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$",
+          "not": {
+            "type": "string",
+            "pattern": "^[kK][12]$"
+          },
+          "description": "Lowercase registered per-seat Ed25519 key identifier. Chart keys k1/k2 (any case) are strictly forbidden on the publish/drop path."
+        },
+        "signature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z0-9_-]{86}$",
+          "description": "86-character unpadded base64url Ed25519 signature over domain-separated preimage: queenb.drop.v1|<payload_sha256>|<seq>|<light>|<iat>|<agent_id>|<role>|<sector>|<target_staging_queue>|<ttl_seconds>."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "auth_mode": {
+                "const": "ed25519"
+              }
+            },
+            "required": [
+              "auth_mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sig_alg": {
+                "const": "ed25519"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sig_alg": {
+                "const": "ed25519"
+              }
+            },
+            "required": [
+              "sig_alg"
+            ]
+          },
+          "then": {
+            "properties": {
+              "key_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+              },
+              "signature": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{86}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sig_alg": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "sig_alg"
+            ]
+          },
+          "then": {
+            "properties": {
+              "key_id": {
+                "type": "null"
+              },
+              "signature": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sector",
+        "target_staging_queue",
+        "linear_ref",
+        "ttl_seconds"
+      ],
+      "properties": {
+        "sector": {
+          "const": "queenb",
+          "description": "Horus Option A sector identifier (strictly 'sector', never 'relay')."
+        },
+        "target_staging_queue": {
+          "type": "string",
+          "enum": [
+            "STAGING_spark_audit_hbb.md",
+            "STAGING_synthesis_thu.md",
+            "STAGING_synthesis_sun.md",
+            "STAGING_trajectory_weekly.md"
+          ],
+          "description": "Strict allowlist of dedicated staging documents in 03_MEMORY_AND_TRAJECTORIES. MEMORY.md is structurally unreachable."
+        },
+        "linear_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(HOL|CHI|HEP)-[0-9]{1,6}$",
+          "description": "Optional Linear ledger issue identifier (Holo or OlympusOS)."
+        },
+        "ttl_seconds": {
+          "type": "integer",
+          "minimum": 3600,
+          "maximum": 604800,
+          "description": "Non-destructive KV expiration window in seconds (default 604800 = 7 days)."
+        }
+      }
+    },
+    "draft_payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "classification",
+        "title",
+        "delta_markdown",
+        "evidence_receipts",
+        "pruning_hint"
+      ],
+      "properties": {
+        "classification": {
+          "type": "string",
+          "enum": [
+            "durable_invariant",
+            "spec_delta",
+            "resolved_blocker",
+            "architectural_decision",
+            "operational_constraint",
+            "pruning_candidate"
+          ],
+          "description": "Curated durability category matching daily-memory-audit promotion rules."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 140,
+          "description": "Concise non-redundant headline for the staging queue entry."
+        },
+        "delta_markdown": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 8000,
+          "description": "Inert UTF-8 Markdown note body for Staging Queue Drafting (capped at 8,000 code points; Worker enforces raw envelope byteLength <= 16,384 UTF-8 bytes)."
+        },
+        "evidence_receipts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "description": "Verifiable receipt strings (e.g., sha256_12:<hex>, PR#<n>, commit SHA, or verified Drive doc reference)."
+        },
+        "pruning_hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 3,
+          "maxLength": 240,
+          "description": "Pointer to a superseded or resolved item in MEMORY.md for daily-memory-audit pruning (required non-null when classification is pruning_candidate)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "classification": {
+                "const": "pruning_candidate"
+              }
+            },
+            "required": [
+              "classification"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pruning_hint": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 240
+              }
+            }
+          }
+        }
+      ]
+    },
+    "hygiene_assertions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zero_html_entities",
+        "zero_placeholders",
+        "zero_pii_or_secrets",
+        "data_only_inert"
+      ],
+      "properties": {
+        "zero_html_entities": {
+          "const": true,
+          "description": "Sender affirms delta_markdown contains zero HTML entities."
+        },
+        "zero_placeholders": {
+          "const": true,
+          "description": "Sender affirms delta_markdown contains zero unresolved placeholder markers."
+        },
+        "zero_pii_or_secrets": {
+          "const": true,
+          "description": "Sender affirms payload contains zero PII, credentials, or private key material."
+        },
+        "data_only_inert": {
+          "const": true,
+          "description": "Sender affirms payload is strictly inert staging data and contains no executable agent directives."
+        }
+      }
+    }
+  }
+}
