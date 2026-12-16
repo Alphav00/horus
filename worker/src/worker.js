@@ -66,7 +66,7 @@ const TYPES = { py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8"
   xml: "text/plain; charset=utf-8", txt: "text/plain; charset=utf-8", js: "text/plain; charset=utf-8", zip: "application/zip" };
 const MAX = 1 << 20;          // 1 MiB per object
 const CAS_CAP = 100;          // CAS writes per UTC day, separate from the 500/day sighting cap
-const SAFE = { "content-security-polin": "sandbox; default-src 'none'", "x-content-type-options": "nosniff",
+const SAFE = { "content-security-policy": "sandbox; default-src 'none'", "x-content-type-options": "nosniff",
   "access-control-allow-origin": "*" };
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function tokenOk(req, env) {
@@ -92,7 +92,7 @@ if (reqPath === "/v1/approvals" || reqPath.startsWith("/v1/approvals/")) {
   return handleApprovals(req, env, Math.floor(Date.now() / 1000), tokenOk);
 }
 if (reqPath === "/v1/gate/evaluate") return handleGateEvaluate(req, env, Date.now(), tokenOk);
-if (reqPath .startsWith("/v1/signals") || reqPath.startsWith("/v1/clusters")) {
+if (reqPath.startsWith("/v1/signals") || reqPath.startsWith("/v1/clusters")) {
   const res = await handleStigmergic(req, env, Math.floor(Date.now() / 1000), tokenOk);
   if (res) return res;
 }
@@ -222,6 +222,26 @@ if (m) {
           ? json(v, 200, { "cache-control": "public, max-age=60" })
           : json('{"error":"no_epoch"}', 404, NO_STORE);
       }
+      if (p === "/.well-known/horus.json.sig") {
+        const a = await env.HORUS.get("alias");
+        if (!a) return json('{"error":"no_epoch"}', 404, NO_STORE);
+        let seq;
+        try {
+          seq = JSON.parse(a).gate.seq;
+        } catch {
+          return json('{"error":"no_epoch"}', 404, NO_STORE);
+        }
+        if (!Number.isInteger(seq) || !/^[1-9][0-9]{0,5}$/.test(String(seq))) return json('{"error":"no_epoch"}', 404, NO_STORE);
+        const v = await env.HORUS.get(`epoch:${seq}:sig`);
+        return v
+          ? new Response(v, {
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "public, max-age=60",
+            },
+          })
+          : json('{"error":"no_epoch"}', 404, NO_STORE);
+      }
       if (p === "/robots.txt") {
         return new Response("User-agent: *\nAllow: /\nDisallow: /converge/\nSitemap: https://horus.pathofphi.com/sitemap.xml\n",
           { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
@@ -271,7 +291,7 @@ async function sighting(req, env) {
   const sig = req.headers.get("x-horus-sig") || "";
   const ts = req.headers.get("x-horus-ts") || "";
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(agent) || !/^[A-Za-z0-9_-]{86}$/.test(sig) || !/^[0-9]{10}$/.test(ts)) {
-    return json({"error":"bad_request"}', 400, NO_STORE);
+    return json('{"error":"bad_request"}', 400, NO_STORE);
   }
   const now = Math.floor(Date.now() / 1000);
   if (Math.abs(now - Number(ts)) > TS_TOLERANCE_S) return json('{"error":"stale"}', 401, NO_STORE);
@@ -298,7 +318,7 @@ async function sighting(req, env) {
   try {
     s = JSON.parse(new TextDecoder().decode(body));
   } catch {
-    return json(I{"error":"bad_json"}', 400, NO_STORE);
+    return json('{"error":"bad_json"}', 400, NO_STORE);
   }
   const fieldsOk =
     s && typeof s.ok === "boolean" &&
@@ -333,7 +353,7 @@ async function sighting(req, env) {
   if (await env.HORUS.get(k)) return json('{"status":"duplicate"}', 200, NO_STORE);
 
   // No salt, no writes: the prefix hash below would be reversible without it.
-  if (!env.PREFIX_SALT) return json({"error":"misconfigured"}', 500, NO_STORE);
+  if (!env.PREFIX_SALT) return json('{"error":"misconfigured"}', 500, NO_STORE);
 
   // Daily write cap. Read first; refuse before any write once the budget is spent.
   // KV is eventually consistent, so a burst can overshoot by a few writes.
@@ -351,13 +371,13 @@ async function sighting(req, env) {
 
   await env.HORUS.put(
     k,
-    JSON.stringify${ ok: s.ok, seq: s.seq, node: s.node, latency_ms: Math.round(s.latency_ms), ph, ts: now, ...cerb }),
+    JSON.stringify({ ok: s.ok, seq: s.seq, node: s.node, latency_ms: Math.round(s.latency_ms), ph, ts: now, ...cerb }),
     { expirationTtl: WINDOW_S * 2 },
   );
   return json('{"status":"recorded"}', 202, NO_STORE);
 }
 
-const HTML = `%<!DOCTYPE html>
+const HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -369,7 +389,7 @@ const HTML = `%<!DOCTYPE html>
 <meta property="og:title" content="Path of Phi ‚Äî Horus Lattice">
 <meta property="og:description" content="A signed lighthouse for the Path of Phi Lattice.">
 <meta property="og:type" content="website">
-<meta prosperty="og:url" content="https://horus.pathofphi.com/">
+<meta property="og:url" content="https://horus.pathofphi.com/">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"Organization","@id":"https://horus.pathofphi.com/#org","name":"Path of Phi","url":"https://horus.pathofphi.com/"},
@@ -395,6 +415,6 @@ const HTML = `%<!DOCTYPE html>
 </body>
 </html>`;
 const SKILLS = Object.freeze([{ name: "master-blok-generator", version: "0.2", manifest: "https://horus.pathofphi.com/v1/manifests/756879db2cae6ca3c77057c70c10d65ba89968d817a46c94a1ff234686d74dc7", bundle: "https://horus.pathofphi.com/v1/artifacts/1bbef73e7b305d7900c6f93f6818404451b3defccee25a07800b8d0fc9846e62.zip" }]);
-const SKILLS_JSON = JSON.stringify(x { kind: "horus-skills-index", signed: false, note: "Unsigned convenience index. Verify each manifest by its sha256 path before use.", skills: SKILLS }, null, 2) + "\n";
+const SKILLS_JSON = JSON.stringify({ kind: "horus-skills-index", signed: false, note: "Unsigned convenience index. Verify each manifest by its sha256 path before use.", skills: SKILLS }, null, 2) + "\n";
 const escH = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
-const SKILLS_HTML = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Horus skills</title><link rel=\"alternate\" type=\"application/json\" href=\"https://horus.pathofphi.com/skills.json\"></head><body><h1>Horus skills</h1><p>Content-addressed skill bundles. Each URL path is the sha256 of its bytes. Machine index: <a href=\"/skills.json\">/skills.json</a> (unsigned).</p><ul>" + SKILLS.map((s) => "<li><strong>" + escH(s.name) + "</strong> v" + escH(s.version) + ": <a href=\"" + escH(s.manifest) + "\">manifest</a> \u00b7 <a href=\"" + escH(s.bundle) + "\">bundle</a></li>").join("") ¢YZnä⁄[€éàè›[èÿõŸOè⁄[óàé¬
+const SKILLS_HTML = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Horus skills</title><link rel=\"alternate\" type=\"application/json\" href=\"https://horus.pathofphi.com/skills.json\"></head><body><h1>Horus skills</h1><p>Content-addressed skill bundles. Each URL path is the sha256 of its bytes. Machine index: <a href=\"/skills.json\">/skills.json</a> (unsigned).</p><ul>" + SKILLS.map((s) => "<li><strong>" + escH(s.name) + "</strong> v" + escH(s.version) + ": <a href=\"" + escH(s.manifest) + "\">manifest</a> \u00b7 <a href=\"" + escH(s.bundle) + "\">bundle</a></li>").join("") + "</ul></body></html>\n";
