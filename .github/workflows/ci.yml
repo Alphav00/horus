@@ -17,6 +17,7 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   JSONSCHEMA_VERSION: "4.26.0"
+  CRYPTOGRAPHY_VERSION: "50.0.1"
 
 jobs:
   contracts:
@@ -34,6 +35,10 @@ jobs:
         run: python3 contracts/check.py --self-test
       - name: Zero-placeholder gate fixtures
         run: python3 -m unittest contracts/test_zp.py -v
+      - name: Beacon Contract (horus.contract/v1)
+        run: python3 contracts/check_horus_contract.py
+      - name: Beacon Contract checker fixtures
+        run: python3 -m unittest contracts/test_horus_contract.py -v
 
   dead-drop:
     name: Dead drop
@@ -62,13 +67,17 @@ jobs:
           - agent-ontology-graph
           - deterministic-code-review
           - governed-agent-graphs
+          - beacon-verify
+          - dead-drop-submit
+          - error-triage
+          - compact-handoff
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install jsonschema (pinned)
-        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}" "pyyaml==6.0.3"
+        run: python3 -m pip install --quiet "jsonschema==${{ env.JSONSCHEMA_VERSION }}" "pyyaml==6.0.3" "cryptography==${{ env.CRYPTOGRAPHY_VERSION }}"
       - name: Run ${{ matrix.skill }} tests
         run: python3 -m unittest discover -s "skills/${{ matrix.skill }}/tests" -v
 

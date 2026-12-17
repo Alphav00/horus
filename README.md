@@ -2,8 +2,12 @@
 
 Private mirror. No keys, tokens or secrets (scanned before push). Deploys still run from bld-golden and each needs Chi's "go".
 
+**Primary library doc: [contracts/CONTRACT.md](contracts/CONTRACT.md)** (Beacon Contract, `horus.contract/v1`). bloK under `/blok/` is now a legacy dialect.
+
 | Path | What it is | Source |
 |---|---|---|
+| contracts/horus.contract.v1.json, contracts/CONTRACT.md | Beacon Contract: invariants, routing and capabilities, dialect-neutral; schema `contracts/horus-contract.v1.schema.json`, checker `check_horus_contract.py`. Proposed, not served by the Worker yet | written here, 2026-12-17 |
+| skills/beacon-verify, skills/dead-drop-submit, skills/error-triage, skills/compact-handoff | The contract's four capabilities, each with a script and offline tests (16, 13, 8, 10). Not bundled or served yet | written here, 2026-12-17 |
 | live/worker.bundle.js | **Exactly what is deployed** as Worker `horus` (sha256 prefix 123198d951627da8, matched against Cloudflare 2026-11-29) | /opt/bld-golden/horus-src/lh015/worker.lighthouse-015.js |
 | worker/src/*, worker/wrangler.jsonc | Last unbundled source on disk (2026-11-24). **Stale**: lacks /v1 upload point and /skills | /opt/bld-golden/horus/worker/ |
 | signer/* | bld-golden signer, swarm scripts, chart templates | /opt/bld-golden/horus/signer/ |

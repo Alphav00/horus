@@ -1,0 +1,35 @@
+{
+  "kind": "horus-error-catalog",
+  "version": "1.0.0",
+  "classes": {
+    "INTEGRITY": {"retry": "never", "action": "STOP: hash, signature or schema mismatch. Do not retry or work around. Report the receipt to Chi."},
+    "BEACON": {"retry": "never", "action": "STOP: obey the beacon failure word. Re-run beacon-verify only after the next epoch."},
+    "POLICY": {"retry": "never", "action": "STOP: a rule, gate or permission prompt refused the step. Ask Chi; do not route around it."},
+    "AUTH": {"retry": "never", "action": "STOP: credentials missing, expired or wrong. Ask Chi to reconnect. Never print the key."},
+    "PERMISSION": {"retry": "never", "action": "STOP: authenticated but not allowed. Ask the owner for access."},
+    "CONFLICT": {"retry": "once_after_fix", "action": "Re-read the current state, rebase or merge, then retry once."},
+    "INPUT": {"retry": "once_after_fix", "action": "Fix the call (argument, path, shape) from the error text, then retry once."},
+    "NOT_FOUND": {"retry": "once_after_fix", "action": "Check the name, id or path against a listing, then retry once."},
+    "RATE_LIMIT": {"retry": "backoff", "action": "Wait for Retry-After (or 2, 4, 8 s), then retry. Max 3 tries."},
+    "TRANSIENT": {"retry": "backoff", "action": "Retry with backoff 2, 4, 8 s. Max 3 tries, then escalate."},
+    "RESOURCE": {"retry": "once_after_fix", "action": "Free the resource (disk, memory, quota) or shrink the job, then retry once."},
+    "UNKNOWN": {"retry": "never", "action": "STOP: unclassified. Report the fingerprint and the redacted excerpt."}
+  },
+  "rules": [
+    {"id": "beacon-heave-to", "class": "BEACON", "patterns": ["\\bHEAVE_TO\\b"]},
+    {"id": "beacon-stale", "class": "BEACON", "patterns": ["\\bABORT_STALE\\b"]},
+    {"id": "beacon-unverified", "class": "INTEGRITY", "patterns": ["\\bREJECT_UNVERIFIED\\b"]},
+    {"id": "beacon-out-of-range", "class": "POLICY", "patterns": ["\\bOUT_OF_RANGE\\b"]},
+    {"id": "integrity", "class": "INTEGRITY", "patterns": ["sha256[_a-z0-9]* (?:mismatch|does not match)", "signature does not verify", "\\bLOCK_VIOLATION\\b", "\\bRB-SIG\\b", "hash (?:mismatch|differs)", "payload_sha256 does not match"]},
+    {"id": "schema", "class": "INPUT", "patterns": ["\\bValidationError\\b", "\\bschema: ", "InputValidationError", "is a required property", "Additional properties are not allowed"]},
+    {"id": "policy-block", "class": "POLICY", "patterns": ["permission (?:denied by|prompt)|user (?:declined|denied)|blocked by (?:policy|hook|auto mode)", "connect_rejected", "network settings don't allow", "\\bPreToolUse\\b.*\\bdeny"]},
+    {"id": "auth", "class": "AUTH", "patterns": ["\\b401\\b", "Unauthorized", "invalid[_ ]token|token (?:expired|revoked)|bad credentials", "needs_reconnect|sign[- ]in (?:has )?expired"]},
+    {"id": "permission", "class": "PERMISSION", "patterns": ["\\b403\\b", "Forbidden", "Resource not accessible by integration", "EACCES|Permission denied"]},
+    {"id": "conflict", "class": "CONFLICT", "patterns": ["\\b409\\b", "\\b412\\b", "non-fast-forward|fetch first|merge conflict|CONFLICT \\(", "base_version|no longer (?:the )?live|stale version"]},
+    {"id": "rate-limit", "class": "RATE_LIMIT", "patterns": ["\\b429\\b", "rate[- ]?limit", "Too Many Requests", "retry[- ]after"]},
+    {"id": "not-found", "class": "NOT_FOUND", "patterns": ["\\b404\\b", "Not Found", "ENOENT|No such file or directory", "unknown (?:tool|command)|command not found"]},
+    {"id": "resource", "class": "RESOURCE", "patterns": ["No space left on device|ENOSPC", "MemoryError|out of memory|OOMKilled", "quota exceeded|context (?:window|length) exceeded"]},
+    {"id": "transient", "class": "TRANSIENT", "patterns": ["\\b50[0234]\\b", "timed? ?out|ETIMEDOUT|TimeoutError", "ECONNRESET|ECONNREFUSED|EAI_AGAIN|Connection reset", "temporarily unavailable|overloaded|try again"]},
+    {"id": "bad-input", "class": "INPUT", "patterns": ["\\b400\\b", "\\b422\\b", "Bad Request|Unprocessable", "invalid argument|unrecognized arguments|usage:"]}
+  ]
+}

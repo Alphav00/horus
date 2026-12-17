@@ -5,6 +5,10 @@
       "sha256": "c1aea71454a395f8c3e086fce591339ec8bb2e8545299d4e17a4cd952b67de67"
     },
     {
+      "path": "contracts/horus-contract.v1.schema.json",
+      "sha256": "dbae6c76f544fc43b556b8847221d62c398f2de08d15a3f868275734c0165c26"
+    },
+    {
       "path": "contracts/queenb-drop.v1.schema.json",
       "sha256": "10e8a04e396a813426fb3749fb6d88f50f873de7da4ac9f3d0fb9de5e1b68cf4"
     },
@@ -30,5 +34,5 @@
     }
   ],
   "schema_version": 1,
-  "scope": "Every *.schema.json in this repo: the four contracts and the three skill schemas. sha256 is over the file bytes."
+  "scope": "Every *.schema.json in this repo: the five contracts and the three skill schemas. sha256 is over the file bytes."
 }
